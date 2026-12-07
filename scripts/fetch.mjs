@@ -354,6 +354,12 @@ async function fetchMarkets() {
     if (prev) out.push(prev);
   };
   await add('spx', 'S&P 500', 'pts', 'cierre', [
+    () => series('https://ts-api.cnbc.com/harmony/app/charts/1Y.json?symbol=.SPX', (j) => {
+      const since = new Date(Date.now() - 366 * 864e5).toISOString().slice(0, 10);
+      return j.barData.priceBars
+        .map((b) => ({ d: `${b.tradeTime.slice(0, 4)}-${b.tradeTime.slice(4, 6)}-${b.tradeTime.slice(6, 8)}`, v: Number(b.close) }))
+        .filter((p) => p.d >= since);
+    }),
     () => series('https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=1y&interval=1d', (j) => {
       const r = j.chart.result[0];
       return r.timestamp.map((t, i) => ({ d: dayOf(t * 1000), v: r.indicators.quote[0].close[i] })).filter((p) => p.v != null);

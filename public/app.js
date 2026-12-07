@@ -77,6 +77,12 @@ function spark(points, w = 120, h = 34) {
     <polyline points="0,${h} ${xy.join(' ')} ${w},${h}" class="area ${up ? 'up' : 'down'}"/>
     <polyline points="${xy.join(' ')}" class="line ${up ? 'up' : 'down'}"/></svg>`;
 }
+// Al tocar una gráfica se abre en TradingView para analizarla a fondo.
+const CHART_URL = {
+  spx: 'https://es.tradingview.com/chart/?symbol=SP%3ASPX',
+  gold: 'https://es.tradingview.com/chart/?symbol=TVC%3AGOLD',
+  btc: 'https://es.tradingview.com/chart/?symbol=BITSTAMP%3ABTCUSD',
+};
 function spanLabel(p) {
   const days = Math.round((Date.parse(p[p.length - 1].d) - Date.parse(p[0].d)) / 864e5);
   return days >= 330 ? '1 año' : days >= 60 ? `${Math.round(days / 30)} meses` : `${days} días`;
@@ -90,12 +96,13 @@ function marketsStrip() {
     const dec = m.key === 'btc' || m.key === 'spx' ? 0 : 0;
     const val = m.key === 'spx' ? nf(last, 0) : `${nf(last, dec)} $`;
     const pct = (x) => `${x >= 0 ? '▲' : '▼'} ${nf(Math.abs(x), 1)} %`;
-    return `<div class="mkt">
+    const href = CHART_URL[m.key];
+    return `<a class="mkt" href="${href}" target="_blank" rel="noopener" title="Abrir ${esc(m.name)} en TradingView">
       <div class="mkt-head"><span class="mkt-name">${esc(m.name)}</span><span class="mkt-chg ${day >= 0 ? 'up' : 'down'}">${pct(day)}</span></div>
       <div class="mkt-val">${val}</div>
       ${spark(p)}
       <div class="mkt-foot">${spanLabel(p)} · <span class="${month >= 0 ? 'up' : 'down'}">${pct(month)}</span>${m.note ? ` · ${esc(m.note)}` : ''}</div>
-    </div>`;
+    </a>`;
   }).join('')}</div>`;
 }
 

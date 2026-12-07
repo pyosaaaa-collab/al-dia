@@ -1,5 +1,7 @@
 # Cada hora: recoge lo nuevo de las fuentes, lo cifra y publica la app en GitHub Pages.
 # El contenido legible nunca se sube al repositorio: solo vive en la caché privada de Actions.
+# Dos pasos separados (preparar y publicar), como recomienda GitHub: si la publicación falla,
+# se puede repetir sola sin volver a preparar y sin duplicar archivos.
 name: Actualizar
 on:
   schedule:
@@ -15,11 +17,8 @@ concurrency:
   group: actualizar
   cancel-in-progress: false
 jobs:
-  actualizar:
+  preparar:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,7 +33,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: cache
-          key: datos-${{ github.run_id }}
+          key: datos-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: datos-
       - name: Recoger y cifrar
         run: npm run fetch
@@ -45,5 +44,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
+
+  publicar:
+    needs: preparar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v4
