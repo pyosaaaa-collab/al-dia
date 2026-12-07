@@ -58,7 +58,8 @@ const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 
 // Sección de portada para cada fuente.
 const SECTION_OF = { 'El Debate': 'Política', 'EjePrime': 'Inmobiliario', 'Wall Street Wolverine': 'Actualidad' };
-const SECTION_ORDER = ['Política', 'Inmobiliario', 'Actualidad'];
+const SECTION_ORDER = ['Actualidad', 'Inmobiliario', 'Política'];
+const PER_SECTION = 5; // Solo las 5 más recientes de cada sección; ver una no hace aparecer otra.
 const plain = (html = '') => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 function deck(i) {
   const t = plain(i.body);
@@ -69,9 +70,19 @@ function deck(i) {
 const longDate = () => new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 function render() {
-  const fresh = data.items.filter((i) => !seen.has(i.id));
+  // Noticias: las 5 más recientes de cada sección (vistas o no), y de ellas solo las no vistas.
+  const allNews = data.items.filter((i) => i.type === 'article' || i.type === 'post')
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  const groups = {};
+  for (const i of allNews) {
+    const k = SECTION_OF[i.source] || i.source;
+    (groups[k] ||= []);
+    if (groups[k].length < PER_SECTION) groups[k].push(i);
+  }
+  for (const k of Object.keys(groups)) groups[k] = groups[k].filter((i) => !seen.has(i.id));
+  const shownNews = new Set(Object.values(groups).flat().map((i) => i.id));
+  const fresh = data.items.filter((i) => !seen.has(i.id) && (i.type === 'article' || i.type === 'post' ? shownNews.has(i.id) : true));
   const radar = fresh.filter((i) => i.type === 'radar');
-  const news = fresh.filter((i) => i.type === 'article' || i.type === 'post');
   const videos = fresh.filter((i) => i.type === 'video');
   const recipes = fresh.filter((i) => i.type === 'recipe');
   const app = $('#app');
@@ -91,11 +102,6 @@ function render() {
     return;
   }
 
-  // Noticia destacada: la más reciente con foto.
-  const lead = news.find((i) => i.image);
-  const rest = news.filter((i) => i !== lead);
-  const groups = {};
-  for (const i of rest) (groups[SECTION_OF[i.source] || i.source] ||= []).push(i);
   const order = [...SECTION_ORDER, ...Object.keys(groups).filter((k) => !SECTION_ORDER.includes(k))];
 
   const kicker = (label, list, cls) => `<div class="kicker"><span>${label} <em>· ${list.length}</em></span><button data-all="${cls}">Marcar leído</button></div>`;
@@ -108,7 +114,7 @@ function render() {
       </button>${dismissBtn(i)}
     </div>`;
   const vrow = (i) => `
-    <div class="card vrow" data-id="${esc(i.id)}">
+    <div class="card vbig" data-id="${esc(i.id)}">
       <button class="open" data-open="${esc(i.id)}">
         <span class="thumb" style="background-image:url('${esc(i.image)}')">${i.duration ? `<span class="dur">${dur(i.duration)}</span>` : ''}</span>
         <span><span class="src">${esc(i.source)} · ${ago(i.date)}</span><span class="title">${esc(i.title)}</span></span>
@@ -130,16 +136,6 @@ function render() {
             <span class="title">${esc(i.title)}</span><span class="more">Leer informe →</span>
           </button>${dismissBtn(i)}
         </div></section>`).join('')}
-
-    ${lead ? `
-      <div class="card lead" data-id="${esc(lead.id)}">
-        <button class="open" data-open="${esc(lead.id)}">
-          <span class="hero-img" style="display:block;background-image:url('${esc(lead.image)}')"></span>
-          <span class="src">${esc(SECTION_OF[lead.source] || lead.source)} · ${esc(lead.source)} · ${ago(lead.date)}</span>
-          <span class="title">${esc(lead.title)}</span>
-          ${deck(lead) ? `<span class="deck">${esc(deck(lead))}</span>` : ''}
-        </button>${dismissBtn(lead)}
-      </div>` : ''}
 
     ${order.filter((k) => groups[k]?.length).map((k, gi) => `
       <section>${kicker(k, groups[k], 'g' + gi)}
