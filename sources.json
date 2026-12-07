@@ -12,7 +12,13 @@
     { "name": "El Disidente", "channelId": "UCMvrmhfEVZB3jhB4oEO2N4g" }
   ],
   "rss": [
-    { "name": "El Debate", "url": "https://www.eldebate.com/rss/home.xml", "maxItems": 20, "maxAgeHours": 24 }
+    {
+      "name": "El Debate",
+      "url": "https://www.eldebate.com/rss/espana.xml",
+      "onlyUrlsMatching": "eldebate\\.com/espana/\\d{8}/",
+      "maxItems": 20,
+      "maxAgeHours": 36
+    }
   ],
   "telegram": [
     { "name": "Wall Street Wolverine", "channel": "wallstwolverine", "maxAgeHours": 48 }

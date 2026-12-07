@@ -150,6 +150,13 @@ async function fetchYoutube(src) {
 }
 
 // ---------- RSS de noticias + texto completo ----------
+// Algunos titulares llegan con entidades HTML dentro del CDATA (&#039;, &quot;…).
+function decodeEntities(s) {
+  return s
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
 async function extractArticle(url) {
   const html = await text(url);
   const { document } = parseHTML(html);
@@ -170,12 +177,14 @@ async function fetchRss(src) {
         || it.getElementsByTagName('enclosure')[0]?.getAttribute('url');
       return {
         link,
-        title: (it.getElementsByTagName('title')[0]?.textContent || '').trim(),
+        title: decodeEntities((it.getElementsByTagName('title')[0]?.textContent || '').trim()),
         date: new Date(it.getElementsByTagName('pubDate')[0]?.textContent || now).toISOString(),
         image: img ? new URL(img, src.url).href : null,
       };
     })
     .filter((i) => i.link && now - Date.parse(i.date) < (src.maxAgeHours || 24) * HOUR)
+    // Solo la sección que interesa (p. ej. política nacional, sin secciones regionales).
+    .filter((i) => !src.onlyUrlsMatching || new RegExp(src.onlyUrlsMatching).test(i.link))
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
     .slice(0, src.maxItems || 20);
 
