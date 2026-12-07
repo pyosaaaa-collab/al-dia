@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Al día</title>
+<meta name="description" content="Solo lo nuevo de mis fuentes. Cuando se acaba, se acaba.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#e9efe9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1412" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Al día">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root {
+    --bg: #e9efe9;
+    --blob-1: #9fd9bd; --blob-2: #f6c9a8; --blob-3: #b9c3f2; --blob-4: #f3e3a2;
+    --ink: #10201a; --muted: rgba(16, 32, 26, .58);
+    --glass: rgba(255, 255, 255, .42);
+    --glass-strong: rgba(255, 255, 255, .72);
+    --glass-edge: rgba(255, 255, 255, .75);
+    --glass-edge-low: rgba(255, 255, 255, .18);
+    --glass-shadow: 0 10px 30px rgba(20, 50, 40, .12), 0 2px 6px rgba(20, 50, 40, .06);
+    --accent: #1f6b4c; --accent-ink: #fff;
+    --serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    --blur: blur(26px) saturate(190%);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c1412;
+      --blob-1: #1d5c45; --blob-2: #5a3422; --blob-3: #2b3570; --blob-4: #4c4416;
+      --ink: #eef3ef; --muted: rgba(238, 243, 239, .6);
+      --glass: rgba(255, 255, 255, .08);
+      --glass-strong: rgba(22, 30, 27, .72);
+      --glass-edge: rgba(255, 255, 255, .22);
+      --glass-edge-low: rgba(255, 255, 255, .04);
+      --glass-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+      --accent: #8fe0b8; --accent-ink: #0b2219;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: var(--bg); }
+  html, body { margin: 0; color: var(--ink); font-family: var(--sans); }
+  body { min-height: 100vh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; }
+
+  /* Fondo de color difuminado: es lo que el cristal deja ver */
+  .backdrop { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--bg); pointer-events: none; }
+  #app { position: relative; z-index: 1; }
+  .backdrop i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .85; }
+  .backdrop i:nth-child(1) { width: 60vmax; height: 60vmax; left: -20vmax; top: -18vmax; background: var(--blob-1); }
+  .backdrop i:nth-child(2) { width: 50vmax; height: 50vmax; right: -18vmax; top: 18vh; background: var(--blob-2); }
+  .backdrop i:nth-child(3) { width: 55vmax; height: 55vmax; left: -10vmax; bottom: -25vmax; background: var(--blob-3); }
+  .backdrop i:nth-child(4) { width: 35vmax; height: 35vmax; right: 5vmax; bottom: 5vh; background: var(--blob-4); opacity: .6; }
+
+  /* Material de cristal */
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+    border: 1px solid var(--glass-edge-low);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge), inset 0 -1px 0 var(--glass-edge-low), inset 1px 0 0 var(--glass-edge-low);
+    position: relative;
+  }
+  /* Brillo especular en el borde superior */
+  .glass::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(160deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 32%, rgba(255,255,255,0) 70%, rgba(255,255,255,.18) 100%);
+    mix-blend-mode: soft-light;
+  }
+
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px 56px; }
+
+  header.top {
+    position: sticky; top: calc(env(safe-area-inset-top) + 10px); z-index: 5;
+    margin: 14px 0 0; padding: 12px 18px; border-radius: 26px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  header.top h1 { font-family: var(--serif); font-size: 28px; letter-spacing: -.02em; margin: 0; }
+  header.top .count { font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); }
+  .updated { color: var(--muted); font-size: 13px; margin: 12px 6px 0; }
+
+  section { margin-top: 26px; }
+  section > h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 6px 12px; display: flex; justify-content: space-between; align-items: center; }
+  section > h2 button { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; padding: 7px 13px; border-radius: 999px; }
+
+  .list { display: grid; gap: 14px; }
+  @media (min-width: 700px) { .list.videos { grid-template-columns: 1fr 1fr; } }
+
+  .card { border-radius: 24px; overflow: hidden; display: flex; transition: opacity .28s, transform .28s; }
+  .card.leaving { opacity: 0; transform: scale(.96) translateX(24px); }
+  .card .open { display: flex; flex: 1; min-width: 0; text-align: left; padding: 8px; gap: 2px; }
+  .card.article .thumb { width: 104px; min-height: 104px; flex: none; border-radius: 17px; background: rgba(0,0,0,.08) center/cover no-repeat; }
+  .card .meta { padding: 6px 44px 8px 12px; min-width: 0; align-self: center; }
+  .card .src { font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 500; }
+  .card .title { font-family: var(--serif); font-size: 17px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .card.video .open { flex-direction: column; }
+  .card.video .thumb { aspect-ratio: 16/9; width: 100%; border-radius: 17px; background: #000 center/cover no-repeat; position: relative; }
+  .card.video .meta { align-self: stretch; padding: 10px 48px 8px 8px; }
+  .dur {
+    position: absolute; right: 9px; bottom: 9px; color: #fff; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; font-variant-numeric: tabular-nums;
+    background: rgba(0,0,0,.35); -webkit-backdrop-filter: blur(12px) saturate(160%); backdrop-filter: blur(12px) saturate(160%); border: 1px solid rgba(255,255,255,.25);
+  }
+  .dismiss { position: absolute; right: 10px; bottom: 10px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); z-index: 1; }
+  .dismiss svg { width: 17px; height: 17px; }
+  .dismiss:active, .pill:active { transform: scale(.94); }
+
+  .pill { border-radius: 999px; transition: transform .15s; }
+
+  /* Pantalla final y contraseña */
+  .center { min-height: 78vh; display: grid; place-items: center; }
+  .panel { width: min(420px, 100%); padding: 34px 26px 28px; border-radius: 32px; text-align: center; }
+  .panel .mark { width: 74px; height: 74px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; margin: 0 auto 20px; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 24px rgba(31,107,76,.3); }
+  .panel .mark svg { width: 36px; height: 36px; }
+  .panel h2 { font-family: var(--serif); font-size: 30px; margin: 0 0 10px; }
+  .panel p { color: var(--muted); margin: 0 0 6px; line-height: 1.5; }
+  .panel form { margin-top: 20px; display: grid; gap: 12px; }
+  .panel input { width: 100%; padding: 14px 18px; border-radius: 18px; font-size: 17px; outline: none; text-align: center; }
+  .panel input:focus { box-shadow: var(--glass-shadow), 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+  .primary { padding: 14px; border-radius: 18px; font-weight: 600; font-size: 16px; background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 8px 22px rgba(31,107,76,.25); }
+  .panel .bad { color: #c0392b; font-size: 14px; min-height: 20px; margin: 0; }
+
+  /* Lector y reproductor */
+  .sheet { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); background: color-mix(in srgb, var(--bg) 55%, transparent); }
+  .sheet.on { display: flex; animation: rise .28s cubic-bezier(.2,.8,.2,1); }
+  @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+  .sheet .bar { position: absolute; z-index: 2; top: calc(env(safe-area-inset-top) + 10px); left: 12px; right: 12px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+  .sheet .bar > * { pointer-events: auto; }
+  .sheet .bar .src { font-size: 13px; font-weight: 600; padding: 9px 14px; }
+  .sheet .bar button { padding: 9px 18px; font-weight: 600; font-size: 15px; }
+  .sheet .scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; }
+  .reader { max-width: 680px; margin: calc(env(safe-area-inset-top) + 70px) auto 0; padding: 0 12px calc(env(safe-area-inset-bottom) + 40px); }
+  .reader .paper { border-radius: 30px; padding: 12px 12px 24px; background: var(--glass-strong); }
+  .reader .hero { width: 100%; border-radius: 22px; display: block; margin-bottom: 18px; }
+  .reader .inner { padding: 4px 10px 0; }
+  .reader h1 { font-family: var(--serif); font-size: 27px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -.01em; }
+  .reader .when { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .reader .body { font-family: var(--serif); font-size: 19px; line-height: 1.6; }
+  .reader .body img { max-width: 100%; height: auto; border-radius: 14px; }
+  .reader .body figure { margin: 18px 0; }
+  .reader .body figcaption { font-family: var(--sans); font-size: 13px; color: var(--muted); }
+  .reader .body a { color: var(--accent); }
+  .reader .body blockquote { margin: 18px 0; padding-left: 14px; border-left: 3px solid var(--glass-edge); color: var(--muted); }
+  .reader .finish { margin-top: 30px; width: 100%; }
+
+  .video-sheet { background: rgba(0,0,0,.82); color: #f1f1f1; }
+  .video-sheet .glass { --glass: rgba(255,255,255,.1); --glass-edge: rgba(255,255,255,.25); --glass-edge-low: rgba(255,255,255,.06); color: #f1f1f1; }
+  .player { display: flex; flex-direction: column; justify-content: center; padding: calc(env(safe-area-inset-top) + 70px) 12px 30px; }
+  .player .frame { width: 100%; max-width: 1100px; margin: 0 auto; aspect-ratio: 16/9; border-radius: 22px; overflow: hidden; background: #000; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .player .frame iframe, .player .frame > div { width: 100%; height: 100%; border: 0; display: block; }
+  .player .info { width: 100%; max-width: 1100px; margin: 16px auto 0; padding: 16px 18px; border-radius: 22px; }
+  .player .info h1 { font-family: var(--serif); font-size: 20px; margin: 0 0 6px; }
+  .player .info p { color: rgba(255,255,255,.6); font-size: 13px; margin: 0; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 20px); transform: translateX(-50%) translateY(140px); padding: 8px 8px 8px 18px; border-radius: 999px; display: flex; gap: 12px; align-items: center; font-size: 14px; font-weight: 500; transition: transform .3s cubic-bezier(.2,.8,.2,1); z-index: 20; white-space: nowrap; }
+  .toast.on { transform: translateX(-50%) translateY(0); }
+  .toast button { font-weight: 700; padding: 7px 14px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); }
+  .err { color: var(--muted); font-size: 13px; margin: 30px 6px 0; }
+
+  /* Si el sistema pide menos transparencia, cristal opaco */
+  @media (prefers-reduced-transparency: reduce) {
+    .glass, .sheet { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--glass-strong); }
+    .backdrop i { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<main class="wrap" id="app"></main>
+
+<div class="sheet" id="readerSheet" role="dialog" aria-modal="true">
+  <div class="bar"><span class="src glass pill" id="readerSrc"></span><button class="glass pill" id="readerClose">Hecho</button></div>
+  <div class="scroll" id="readerScroll"><article class="reader" id="reader"></article></div>
+</div>
+
+<div class="sheet video-sheet" id="videoSheet" role="dialog" aria-modal="true">
+  <div class="bar"><span class="src glass pill" id="videoSrc"></span><button class="glass pill" id="videoClose">Hecho</button></div>
+  <div class="scroll player">
+    <div class="frame"><div id="ytPlayer"></div></div>
+    <div class="info glass"><h1 id="videoTitle"></h1><p id="videoMeta"></p></div>
+  </div>
+</div>
+
+<div class="toast glass" id="toast"><span id="toastText"></span><button id="toastUndo">Deshacer</button></div>
+
+<script src="app.js"></script>
+</body>
+</html>

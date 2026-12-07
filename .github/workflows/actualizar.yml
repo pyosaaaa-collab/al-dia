@@ -1,0 +1,44 @@
+# Cada hora: recoge lo nuevo de las fuentes, lo cifra y publica la app en GitHub Pages.
+# El contenido legible nunca se sube al repositorio: solo vive en la caché privada de Actions.
+name: Actualizar
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: actualizar
+  cancel-in-progress: false
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Recuperar lo ya descargado
+        uses: actions/cache@v4
+        with:
+          path: cache
+          key: datos-${{ github.run_id }}
+          restore-keys: datos-
+      - name: Recoger y cifrar
+        run: npm run fetch
+        env:
+          AL_DIA_PASSWORD: ${{ secrets.AL_DIA_PASSWORD }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deploy
+        uses: actions/deploy-pages@v4

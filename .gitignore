@@ -1,0 +1,6 @@
+node_modules/
+.DS_Store
+cache/
+public/data.json
+public/data.enc.json
+.env

@@ -1,0 +1,247 @@
+// Al día — muestra solo lo que no has visto. Sin scroll infinito, sin recomendaciones.
+const SEEN_KEY = 'aldia.seen.v1';
+const $ = (s) => document.querySelector(s);
+
+let data = { items: [] };
+let seen = loadSeen();
+let lastDismissed = [];
+
+function loadSeen() {
+  try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')); } catch { return new Set(); }
+}
+function saveSeen() {
+  try {
+    // Solo guarda lo que sigue existiendo en los datos, para no crecer sin límite.
+    const live = new Set(data.items.map((i) => i.id));
+    seen = new Set([...seen].filter((id) => live.has(id)));
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...seen]));
+  } catch {}
+}
+function markSeen(ids, { toast = false } = {}) {
+  ids.forEach((id) => seen.add(id));
+  saveSeen();
+  if (toast) {
+    lastDismissed = ids;
+    showToast(ids.length === 1 ? 'Marcado como visto' : `${ids.length} marcados como vistos`);
+  }
+}
+
+const esc = (s = '') => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function ago(iso) {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (m < 60) return `hace ${Math.max(m, 1)} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `hace ${h} h`;
+  const d = Math.round(h / 24);
+  return d === 1 ? 'ayer' : `hace ${d} días`;
+}
+function dur(s) {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
+}
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+function render() {
+  const fresh = data.items.filter((i) => !seen.has(i.id));
+  const news = fresh.filter((i) => i.type !== 'video');
+  const videos = fresh.filter((i) => i.type === 'video');
+  const app = $('#app');
+  const updated = data.generatedAt ? `Actualizado ${ago(data.generatedAt)}` : '';
+
+  if (!fresh.length) {
+    app.innerHTML = `
+      <div class="center"><div class="panel glass">
+        <div class="mark">${CHECK}</div>
+        <h2>Estás al día</h2>
+        <p>No hay nada nuevo de tus fuentes.</p>
+        <p>Puedes cerrar la app.</p>
+        <p style="margin-top:22px;font-size:13px">${updated}</p>
+      </div></div>`;
+    return;
+  }
+
+  const card = (i) => i.type === 'video' ? `
+    <div class="card video glass" data-id="${esc(i.id)}">
+      <button class="open" data-open="${esc(i.id)}">
+        <div class="thumb" style="background-image:url('${esc(i.image)}')"><span class="dur">${dur(i.duration)}</span></div>
+        <div class="meta"><div class="src">${esc(i.source)} · ${ago(i.date)}</div><div class="title">${esc(i.title)}</div></div>
+      </button>
+      <button class="dismiss glass" data-dismiss="${esc(i.id)}" aria-label="Marcar como visto">${CHECK}</button>
+    </div>` : `
+    <div class="card article glass" data-id="${esc(i.id)}">
+      <button class="open" data-open="${esc(i.id)}">
+        ${i.image ? `<div class="thumb" style="background-image:url('${esc(i.image)}')"></div>` : ''}
+        <div class="meta"><div class="src">${esc(i.source)} · ${ago(i.date)}</div><div class="title">${esc(i.title)}</div></div>
+      </button>
+      <button class="dismiss glass" data-dismiss="${esc(i.id)}" aria-label="Marcar como visto">${CHECK}</button>
+    </div>`;
+
+  const section = (label, list, cls) => list.length ? `
+    <section>
+      <h2><span>${label} · ${list.length}</span><button class="glass pill" data-all="${cls}">Marcar todo visto</button></h2>
+      <div class="list ${cls}">${list.map(card).join('')}</div>
+    </section>` : '';
+
+  app.innerHTML = `
+    <header class="top glass"><h1>Al día</h1><span class="count">${fresh.length} nuevo${fresh.length === 1 ? '' : 's'}</span></header>
+    <p class="updated">${updated}</p>
+    ${section('Noticias', news, 'news')}
+    ${section('Vídeos', videos, 'videos')}
+    ${data.errors?.length ? `<p class="err">No se pudo actualizar: ${esc(data.errors.join(', '))}</p>` : ''}`;
+}
+
+function removeCards(ids) {
+  const els = ids.map((id) => document.querySelector(`.card[data-id="${CSS.escape(id)}"]`)).filter(Boolean);
+  els.forEach((el) => el.classList.add('leaving'));
+  setTimeout(render, els.length ? 250 : 0);
+}
+
+$('#app').addEventListener('click', (e) => {
+  const d = e.target.closest('[data-dismiss]');
+  if (d) { const id = d.dataset.dismiss; markSeen([id], { toast: true }); removeCards([id]); return; }
+  const all = e.target.closest('[data-all]');
+  if (all) {
+    const ids = [...document.querySelectorAll(`.list.${all.dataset.all} .card`)].map((c) => c.dataset.id);
+    markSeen(ids, { toast: true }); removeCards(ids); return;
+  }
+  const o = e.target.closest('[data-open]');
+  if (o) open(data.items.find((i) => i.id === o.dataset.open));
+});
+
+// ---------- Lector ----------
+let current = null;
+function open(item) {
+  if (!item) return;
+  current = item;
+  if (item.type === 'video') return openVideo(item);
+  $('#readerSrc').textContent = item.source;
+  $('#reader').innerHTML = `
+    <div class="paper glass">
+      ${item.image ? `<img class="hero" src="${esc(item.image)}" alt="">` : ''}
+      <div class="inner">
+        <h1>${esc(item.title)}</h1>
+        <div class="when">${esc(item.source)} · ${ago(item.date)}</div>
+        <div class="body">${item.body || ''}</div>
+        <button class="primary finish" id="readerDone">Leído</button>
+      </div>
+    </div>`;
+  // Si el titular de Telegram ya es el primer párrafo, no lo repitas.
+  if (item.type === 'post') $('#reader h1').remove();
+  $('#readerScroll').scrollTop = 0;
+  $('#readerSheet').classList.add('on');
+  $('#readerDone').onclick = closeSheets;
+  history.pushState({ sheet: 1 }, '');
+}
+
+// ---------- Reproductor (sin recomendaciones: se cierra al terminar) ----------
+let player = null, ytReady = null;
+function loadYT() {
+  if (ytReady) return ytReady;
+  ytReady = new Promise((res) => {
+    window.onYouTubeIframeAPIReady = res;
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(s);
+  });
+  return ytReady;
+}
+async function openVideo(item) {
+  $('#videoSrc').textContent = item.source;
+  $('#videoTitle').textContent = item.title;
+  $('#videoMeta').textContent = `${dur(item.duration)} · ${ago(item.date)}`;
+  $('#videoSheet').classList.add('on');
+  history.pushState({ sheet: 1 }, '');
+  await loadYT();
+  const vars = { rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, autoplay: 1 };
+  if (player) { player.loadVideoById(item.videoId); return; }
+  player = new YT.Player('ytPlayer', {
+    host: 'https://www.youtube-nocookie.com',
+    videoId: item.videoId,
+    playerVars: vars,
+    events: {
+      onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) closeSheets(); },
+    },
+  });
+}
+
+function closeSheets(fromPop) {
+  const wasOpen = $('#readerSheet').classList.contains('on') || $('#videoSheet').classList.contains('on');
+  $('#readerSheet').classList.remove('on');
+  $('#videoSheet').classList.remove('on');
+  try { player?.stopVideo(); } catch {}
+  if (current) { markSeen([current.id]); current = null; render(); }
+  if (wasOpen && fromPop !== true && history.state?.sheet) history.back();
+}
+$('#readerClose').onclick = closeSheets;
+$('#videoClose').onclick = closeSheets;
+window.addEventListener('popstate', () => closeSheets(true));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
+
+// ---------- Aviso con "Deshacer" ----------
+let toastTimer;
+function showToast(msg) {
+  $('#toastText').textContent = msg;
+  $('#toast').classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('#toast').classList.remove('on'), 4000);
+}
+$('#toastUndo').onclick = () => {
+  lastDismissed.forEach((id) => seen.delete(id));
+  saveSeen(); lastDismissed = [];
+  $('#toast').classList.remove('on');
+  render();
+};
+
+// ---------- Datos (cifrados con tu contraseña) ----------
+const PASS_KEY = 'aldia.pass.v1';
+const getPass = () => { try { return localStorage.getItem(PASS_KEY); } catch { return null; } };
+const setPass = (p) => { try { p ? localStorage.setItem(PASS_KEY, p) : localStorage.removeItem(PASS_KEY); } catch {} };
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+async function decrypt(box, pass) {
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(box.salt), iterations: box.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+function askPassword(wrong) {
+  $('#app').innerHTML = `
+    <div class="center"><div class="panel glass">
+      <h2>Al día</h2>
+      <p>Escribe tu contraseña. Solo te la pediré una vez en este dispositivo.</p>
+      <form id="passForm">
+        <input class="glass" id="passInput" type="password" autocomplete="current-password" placeholder="Contraseña" required>
+        <p class="bad">${wrong ? 'Contraseña incorrecta' : ''}</p>
+        <button class="primary" type="submit">Entrar</button>
+      </form>
+    </div></div>`;
+  $('#passForm').onsubmit = (e) => { e.preventDefault(); setPass($('#passInput').value); load(); };
+}
+
+let loading = false;
+async function load() {
+  if (loading) return;
+  loading = true;
+  try {
+    const pass = getPass();
+    if (!pass) return askPassword(false);
+    let box;
+    try {
+      box = await (await fetch(`data.enc.json?t=${Date.now()}`, { cache: 'no-store' })).json();
+    } catch {
+      $('#app').innerHTML = '<div class="center"><div class="panel glass"><h2>Sin conexión</h2><p>Vuelve a intentarlo en un rato.</p></div></div>';
+      return;
+    }
+    try { data = await decrypt(box, pass); }
+    catch { setPass(null); return askPassword(true); }
+    saveSeen();
+    render();
+  } finally { loading = false; }
+}
+load();
+// Al volver a la app desde segundo plano, recarga por si hay algo nuevo.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !current) load(); });
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

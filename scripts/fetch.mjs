@@ -1,0 +1,252 @@
+// Recolector: lee las fuentes fijas de sources.json y escribe public/data.json.
+// Se ejecuta cada hora (GitHub Actions) o a mano con `npm run fetch`.
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { webcrypto as crypto } from 'node:crypto';
+import { DOMParser, parseHTML } from 'linkedom';
+import { Readability } from '@mozilla/readability';
+
+const ROOT = new URL('..', import.meta.url);
+// Copia legible solo para este proceso (no se publica). Lo publicado va cifrado.
+const OUT = new URL('cache/data.json', ROOT);
+const OUT_ENC = new URL('public/data.enc.json', ROOT);
+const PASSWORD = process.env.AL_DIA_PASSWORD;
+if (!PASSWORD) {
+  console.error('Falta la variable AL_DIA_PASSWORD (la contraseña con la que se cifra el contenido).');
+  process.exit(1);
+}
+
+// Cifrado AES-GCM con clave derivada de la contraseña (PBKDF2). La app lo descifra en el navegador.
+const PBKDF2_ITER = 250000;
+async function encrypt(plain) {
+  const enc = new TextEncoder();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const base = await crypto.subtle.importKey('raw', enc.encode(PASSWORD), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: PBKDF2_ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(plain)));
+  const b64 = (u) => Buffer.from(u).toString('base64');
+  return { v: 1, iter: PBKDF2_ITER, salt: b64(salt), iv: b64(iv), data: b64(ct) };
+}
+const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36';
+// Cookie de consentimiento para que YouTube no devuelva su página de cookies.
+const YT_COOKIE = 'SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg; CONSENT=YES+cb';
+
+const sources = JSON.parse(await readFile(new URL('sources.json', ROOT), 'utf8'));
+const now = Date.now();
+const HOUR = 3600e3;
+
+let previous = { items: [] };
+try { previous = JSON.parse(await readFile(OUT, 'utf8')); } catch {}
+const prevById = new Map(previous.items.map((i) => [i.id, i]));
+
+async function get(url, opts = {}) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch(url, {
+        ...opts,
+        headers: { 'User-Agent': UA, 'Accept-Language': 'es-ES,es;q=0.9', ...(opts.headers || {}) },
+        signal: AbortSignal.timeout(25000),
+      });
+      return res;
+    } catch (e) {
+      if (attempt === 3) throw e;
+    }
+  }
+}
+const text = async (url, opts) => (await get(url, opts)).text();
+
+async function pool(items, size, fn) {
+  const out = [];
+  let i = 0;
+  await Promise.all(Array.from({ length: size }, async () => {
+    while (i < items.length) { const k = i++; out[k] = await fn(items[k]); }
+  }));
+  return out;
+}
+
+// ---------- Limpieza de HTML: solo etiquetas de lectura, sin scripts ni iframes ----------
+const ALLOWED = new Set(['p', 'h2', 'h3', 'h4', 'blockquote', 'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'a', 'img', 'figure', 'figcaption', 'br']);
+function sanitize(html, base) {
+  const { document } = parseHTML(`<!doctype html><html><body><div id="r">${html}</div></body></html>`);
+  const walk = (node) => {
+    for (const child of [...node.childNodes]) {
+      if (child.nodeType !== 1) continue;
+      const tag = child.tagName.toLowerCase();
+      walk(child);
+      if (['script', 'style', 'iframe', 'form', 'button', 'svg', 'noscript', 'video', 'audio'].includes(tag)) { child.remove(); continue; }
+      if (!ALLOWED.has(tag)) { child.replaceWith(...child.childNodes); continue; }
+      for (const attr of [...child.attributes]) {
+        const keep = (tag === 'a' && attr.name === 'href') || (tag === 'img' && ['src', 'alt'].includes(attr.name));
+        if (!keep) child.removeAttribute(attr.name);
+      }
+      if (tag === 'img') {
+        const src = child.getAttribute('src');
+        if (!src || src.startsWith('data:')) { child.remove(); continue; }
+        try { child.setAttribute('src', new URL(src, base).href); } catch { child.remove(); continue; }
+        child.setAttribute('loading', 'lazy');
+      }
+      if (tag === 'a') {
+        try { child.setAttribute('href', new URL(child.getAttribute('href') || '', base).href); } catch {}
+        child.setAttribute('target', '_blank');
+        child.setAttribute('rel', 'noopener');
+      }
+    }
+  };
+  const root = document.getElementById('r');
+  walk(root);
+  // Quita párrafos vacíos que deja la limpieza.
+  for (const p of [...root.querySelectorAll('p')]) if (!p.textContent.trim() && !p.querySelector('img')) p.remove();
+  return root.innerHTML.trim();
+}
+
+// ---------- YouTube ----------
+async function youtubeVideoMeta(id) {
+  // /shorts/ID responde 200 si es un Short y redirige (303) si es un vídeo normal.
+  const s = await get(`https://www.youtube.com/shorts/${id}`, { method: 'HEAD', redirect: 'manual', headers: { Cookie: YT_COOKIE } });
+  const isShort = s.status === 200;
+  if (isShort) return { isShort: true };
+  const page = await text(`https://www.youtube.com/watch?v=${id}`, { headers: { Cookie: YT_COOKIE } });
+  const m = page.match(/"lengthSeconds":"(\d+)"/);
+  const upcoming = /"isUpcoming":true/.test(page);
+  return { isShort: false, duration: m ? Number(m[1]) : null, upcoming };
+}
+
+async function fetchYoutube(src) {
+  const xml = await text(`https://www.youtube.com/feeds/videos.xml?channel_id=${src.channelId}`);
+  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  const entries = [...doc.getElementsByTagName('entry')];
+  const items = [];
+  for (const e of entries) {
+    const vid = e.getElementsByTagName('yt:videoId')[0]?.textContent;
+    const title = e.getElementsByTagName('title')[0]?.textContent?.trim();
+    const published = e.getElementsByTagName('published')[0]?.textContent;
+    const link = e.getElementsByTagName('link')[0]?.getAttribute('href') || '';
+    if (!vid || now - Date.parse(published) > sources.maxAgeDays * 24 * HOUR) continue;
+    // Un enlace /shorts/ en el propio feed ya delata un Short.
+    if (link.includes('/shorts/')) continue;
+    items.push({ id: `yt:${vid}`, vid, title, published });
+  }
+  const out = await pool(items, 4, async (it) => {
+    let meta = prevById.get(it.id);
+    if (!meta || meta.duration == null) {
+      try { meta = await youtubeVideoMeta(it.vid); } catch (e) { console.warn('  meta falló', it.vid, e.message); return null; }
+    }
+    if (meta.isShort || meta.upcoming || !meta.duration) return null;
+    // Por si acaso: nada de menos de 70 s (los Shorts duran como mucho 3 min y se filtran arriba).
+    if (meta.duration < 70) return null;
+    return {
+      id: it.id,
+      type: 'video',
+      source: src.name,
+      title: it.title,
+      date: it.published,
+      videoId: it.vid,
+      image: `https://i.ytimg.com/vi/${it.vid}/hqdefault.jpg`,
+      duration: meta.duration,
+      isShort: false,
+    };
+  });
+  return out.filter(Boolean);
+}
+
+// ---------- RSS de noticias + texto completo ----------
+async function extractArticle(url) {
+  const html = await text(url);
+  const { document } = parseHTML(html);
+  const article = new Readability(document, { charThreshold: 300 }).parse();
+  if (!article?.content) return null;
+  return sanitize(article.content, url);
+}
+
+async function fetchRss(src) {
+  // linkedom no lee bien las secciones CDATA: las convertimos en texto escapado.
+  const xml = (await text(src.url)).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, c) =>
+    c.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  const items = [...doc.getElementsByTagName('item')]
+    .map((it) => {
+      const link = (it.getElementsByTagName('link')[0]?.textContent || it.getElementsByTagName('guid')[0]?.textContent || '').trim();
+      const img = it.getElementsByTagName('media:content')[0]?.getAttribute('url')
+        || it.getElementsByTagName('enclosure')[0]?.getAttribute('url');
+      return {
+        link,
+        title: (it.getElementsByTagName('title')[0]?.textContent || '').trim(),
+        date: new Date(it.getElementsByTagName('pubDate')[0]?.textContent || now).toISOString(),
+        image: img ? new URL(img, src.url).href : null,
+      };
+    })
+    .filter((i) => i.link && now - Date.parse(i.date) < (src.maxAgeHours || 24) * HOUR)
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+    .slice(0, src.maxItems || 20);
+
+  const out = await pool(items, 4, async (i) => {
+    const id = `rss:${i.link}`;
+    const prev = prevById.get(id);
+    let body = prev?.body;
+    if (!body) {
+      try { body = await extractArticle(i.link); } catch (e) { console.warn('  artículo falló', i.link, e.message); }
+    }
+    if (!body) return null;
+    return { id, type: 'article', source: src.name, title: i.title, date: i.date, image: i.image, url: i.link, body };
+  });
+  return out.filter(Boolean);
+}
+
+// ---------- Telegram (vista pública t.me/s/<canal>) ----------
+async function fetchTelegram(src) {
+  const html = await text(`https://t.me/s/${src.channel}`);
+  const { document } = parseHTML(html);
+  const posts = [...document.querySelectorAll('.tgme_widget_message[data-post]')];
+  const out = [];
+  for (const p of posts) {
+    const postId = p.getAttribute('data-post');
+    const date = p.querySelector('time[datetime]')?.getAttribute('datetime');
+    if (!date || now - Date.parse(date) > (src.maxAgeHours || 48) * HOUR) continue;
+    const textEl = p.querySelector('.tgme_widget_message_text');
+    const photo = p.querySelector('.tgme_widget_message_photo_wrap, .tgme_widget_message_video_thumb, .link_preview_image');
+    const bg = photo?.getAttribute('style')?.match(/url\(['"]?([^'")]+)/)?.[1] || null;
+    if (!textEl && !bg) continue;
+    const plain = (textEl?.textContent || '').trim();
+    // Titular: la primera frase, recortada.
+    const first = plain.split(/(?<=[.!?])\s|\n/)[0] || plain;
+    const title = first.length > 140 ? first.slice(0, 137).trimEnd() + '…' : first;
+    out.push({
+      id: `tg:${postId}`,
+      type: 'post',
+      source: src.name,
+      title: title || 'Publicación',
+      date,
+      image: bg,
+      url: `https://t.me/${postId}`,
+      body: textEl ? sanitize(textEl.innerHTML.replace(/<br\s*\/?>/g, '</p><p>'), 'https://t.me/') : '',
+    });
+  }
+  return out;
+}
+
+// ---------- Main ----------
+const jobs = [
+  ...sources.youtube.map((s) => ['YouTube', s, fetchYoutube]),
+  ...sources.rss.map((s) => ['RSS', s, fetchRss]),
+  ...sources.telegram.map((s) => ['Telegram', s, fetchTelegram]),
+];
+const results = [];
+const errors = [];
+for (const [kind, src, fn] of jobs) {
+  try {
+    const items = await fn(src);
+    console.log(`${kind.padEnd(8)} ${src.name.padEnd(24)} ${items.length}`);
+    results.push(...items);
+  } catch (e) {
+    console.warn(`${kind.padEnd(8)} ${src.name.padEnd(24)} ERROR ${e.message}`);
+    errors.push(src.name);
+    // Si una fuente falla, conserva lo que ya teníamos de ella.
+    results.push(...previous.items.filter((i) => i.source === src.name));
+  }
+}
+results.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+const payload = JSON.stringify({ generatedAt: new Date().toISOString(), errors, items: results });
+await mkdir(new URL('cache/', ROOT), { recursive: true });
+await writeFile(OUT, payload);
+await writeFile(OUT_ENC, JSON.stringify(await encrypt(payload)));
+console.log(`\n${results.length} elementos → public/data.enc.json (cifrado)`);

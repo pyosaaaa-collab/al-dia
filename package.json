@@ -1,0 +1,13 @@
+{
+  "name": "al-dia",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch": "node scripts/fetch.mjs",
+    "serve": "npx --yes serve public -l 4321"
+  },
+  "dependencies": {
+    "@mozilla/readability": "0.5.0",
+    "linkedom": "0.18.5"
+  }
+}
