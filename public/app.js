@@ -40,9 +40,35 @@ function storeState({ sync = true } = {}) {
   if (sync) Sync.schedule();
 }
 const saveSeen = () => storeState({ sync: false });
+
+// "Visto al pasar": lo que está en pantalla 1,5 s cuenta como visto. No desaparece mientras
+// tienes la app abierta (nada se mueve bajo el dedo); ya no sale la próxima vez que la abras.
+const passive = new Set(); // vistos al pasar en esta sesión: siguen a la vista hasta reabrir
+let viewObserver = null;
+const viewTimers = new Map();
+function watchViews() {
+  if (!('IntersectionObserver' in window)) return;
+  viewObserver?.disconnect();
+  viewObserver = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const id = e.target.dataset.id;
+      if (!id) continue;
+      if (e.isIntersecting && e.intersectionRatio >= 0.6) {
+        if (!viewTimers.has(id)) viewTimers.set(id, setTimeout(() => {
+          viewTimers.delete(id);
+          if (seen.has(id)) return;
+          passive.add(id);
+          state.seen[id] = Date.now();
+          storeState();
+        }, 1500));
+      } else { clearTimeout(viewTimers.get(id)); viewTimers.delete(id); }
+    }
+  }, { threshold: [0, 0.6, 1] });
+  document.querySelectorAll('#app .card[data-id]').forEach((el) => viewObserver.observe(el));
+}
 function markSeen(ids, { toast = false } = {}) {
   const now = Date.now();
-  ids.forEach((id) => { state.seen[id] = now; });
+  ids.forEach((id) => { state.seen[id] = now; passive.delete(id); });
   storeState();
   if (toast) {
     lastDismissed = ids;
@@ -199,9 +225,9 @@ function render() {
     (groups[k] ||= []);
     if (groups[k].length < PER_SECTION) groups[k].push(i);
   }
-  for (const k of Object.keys(groups)) groups[k] = groups[k].filter((i) => !seen.has(i.id));
+  for (const k of Object.keys(groups)) groups[k] = groups[k].filter((i) => !seen.has(i.id) || passive.has(i.id));
   const shownNews = new Set(Object.values(groups).flat().map((i) => i.id));
-  const fresh = data.items.filter((i) => !seen.has(i.id) && (i.type === 'article' || i.type === 'post' ? shownNews.has(i.id) : true));
+  const fresh = data.items.filter((i) => (!seen.has(i.id) || passive.has(i.id)) && (i.type === 'article' || i.type === 'post' ? shownNews.has(i.id) : true));
   const radar = fresh.filter((i) => i.type === 'radar');
   const videos = fresh.filter((i) => i.type === 'video');
   const recipes = fresh.filter((i) => i.type === 'recipe');
@@ -289,6 +315,7 @@ function render() {
       ${savedLink()}
     </footer>
     ${data.errors?.length ? `<p class="err">No se pudo actualizar: ${esc(data.errors.join(', '))}</p>` : ''}`;
+  watchViews();
 }
 
 function removeCards(ids) {
@@ -557,6 +584,7 @@ async function load() {
       $('#app').innerHTML = '<div class="center"><div class="panel"><h2>Sin conexión</h2><p>Vuelve a intentarlo en un rato.</p></div></div>';
       return;
     }
+    passive.clear(); // al volver a abrir, lo visto al pasar ya no se enseña
     try { data = await decrypt(box, pass); }
     catch { setPass(null); return askPassword(true); }
     saveSeen();
