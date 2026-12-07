@@ -289,6 +289,15 @@ function render() {
       ${auctionsBlock(fresh.filter((i) => i.type === 'auction'), dismissBtn)}
     </section>
 
+    ${fresh.filter((i) => i.type === 'ai').map((i) => `
+      <section class="ai-sec"><div class="kicker"><span>IA y emprendimiento <em>· Radar diario</em></span></div>
+        <div class="card radar-box ai" data-id="${esc(i.id)}">
+          <button class="open" data-open="${esc(i.id)}">
+            <span class="stamp">Radar IA y emprendimiento · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
+            <span class="title">${esc(i.title)}</span><span class="more">Leer informe →</span>
+          </button>${dismissBtn(i)}
+        </div></section>`).join('')}
+
     <div class="news-cols">
     ${order.filter((k) => groups[k]?.length).map((k, gi) => `
       <section class="news-sec">${kicker(k, groups[k], 'g' + gi)}
@@ -296,15 +305,17 @@ function render() {
       </section>`).join('')}
     </div>
 
-    ${recipes.map((i) => `
-      <section class="recipe-sec"><div class="kicker"><span>Receta del día</span></div>
+    ${recipes.length ? `
+      <section class="recipe-sec"><div class="kicker"><span>${recipes.length > 1 ? 'Recetas del día' : 'Receta del día'} <em>· vegetarianas</em></span></div>
+        ${recipes.map((i) => `
         <div class="card recipe-box" data-id="${esc(i.id)}">
           <button class="open" data-open="${esc(i.id)}">
             ${i.image ? `<span class="hero-img" style="display:block;background-image:url('${esc(i.image)}')"></span>` : ''}
             <span class="src">${esc(i.source)} · Vegetariana</span>
             <span class="title">${esc(i.title)}</span>
           </button>${dismissBtn(i)}
-        </div></section>`).join('')}
+        </div>`).join('')}
+      </section>` : ''}
 
     </div>
     ${videos.length ? `<aside class="side"><section>${kicker('Vídeos', videos, 'videos')}<div class="list videos">${videos.map(vrow).join('')}</div></section></aside>` : ''}
