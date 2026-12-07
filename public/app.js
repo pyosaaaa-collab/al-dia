@@ -77,12 +77,16 @@ function spark(points, w = 120, h = 34) {
     <polyline points="0,${h} ${xy.join(' ')} ${w},${h}" class="area ${up ? 'up' : 'down'}"/>
     <polyline points="${xy.join(' ')}" class="line ${up ? 'up' : 'down'}"/></svg>`;
 }
+function spanLabel(p) {
+  const days = Math.round((Date.parse(p[p.length - 1].d) - Date.parse(p[0].d)) / 864e5);
+  return days >= 330 ? '1 año' : days >= 60 ? `${Math.round(days / 30)} meses` : `${days} días`;
+}
 function marketsStrip() {
   const ms = data.markets || [];
   if (!ms.length) return '';
   return `<div class="markets">${ms.map((m) => {
     const p = m.points, last = p[p.length - 1].v, prev = p[p.length - 2]?.v ?? last, first = p[0].v;
-    const day = (last / prev - 1) * 100, month = (last / first - 1) * 100;
+    const day = (last / prev - 1) * 100, month = (last / first - 1) * 100; // month = variación en todo el periodo (1 año)
     const dec = m.key === 'btc' || m.key === 'spx' ? 0 : 0;
     const val = m.key === 'spx' ? nf(last, 0) : `${nf(last, dec)} $`;
     const pct = (x) => `${x >= 0 ? '▲' : '▼'} ${nf(Math.abs(x), 1)} %`;
@@ -90,7 +94,7 @@ function marketsStrip() {
       <div class="mkt-head"><span class="mkt-name">${esc(m.name)}</span><span class="mkt-chg ${day >= 0 ? 'up' : 'down'}">${pct(day)}</span></div>
       <div class="mkt-val">${val}</div>
       ${spark(p)}
-      <div class="mkt-foot">30 días · <span class="${month >= 0 ? 'up' : 'down'}">${pct(month)}</span>${m.note ? ` · ${esc(m.note)}` : ''}</div>
+      <div class="mkt-foot">${spanLabel(p)} · <span class="${month >= 0 ? 'up' : 'down'}">${pct(month)}</span>${m.note ? ` · ${esc(m.note)}` : ''}</div>
     </div>`;
   }).join('')}</div>`;
 }

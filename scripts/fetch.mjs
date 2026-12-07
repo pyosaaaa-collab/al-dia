@@ -336,7 +336,7 @@ async function fetchRecipe() {
   return [];
 }
 
-// ---------- Mercados: S&P 500, oro y bitcoin (último mes) ----------
+// ---------- Mercados: S&P 500, oro y bitcoin (último año) ----------
 async function series(url, pick) { const r = await get(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return pick(await r.json()); }
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 async function fetchMarkets() {
@@ -346,7 +346,7 @@ async function fetchMarkets() {
       try {
         const pts = (await src()).filter((p) => Number.isFinite(p.v));
         if (pts.length < 5) throw new Error('pocos datos');
-        out.push({ key, name, unit, note, points: pts.slice(-31) });
+        out.push({ key, name, unit, note, points: pts.slice(-370) });
         return;
       } catch (e) { console.warn(`  ${name}: fuente falló (${e.message})`); }
     }
@@ -354,25 +354,25 @@ async function fetchMarkets() {
     if (prev) out.push(prev);
   };
   await add('spx', 'S&P 500', 'pts', 'cierre', [
-    () => series('https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=1mo&interval=1d', (j) => {
+    () => series('https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=1y&interval=1d', (j) => {
       const r = j.chart.result[0];
       return r.timestamp.map((t, i) => ({ d: dayOf(t * 1000), v: r.indicators.quote[0].close[i] })).filter((p) => p.v != null);
     }),
-    () => series('https://query2.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=1mo&interval=1d', (j) => {
+    () => series('https://query2.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=1y&interval=1d', (j) => {
       const r = j.chart.result[0];
       return r.timestamp.map((t, i) => ({ d: dayOf(t * 1000), v: r.indicators.quote[0].close[i] })).filter((p) => p.v != null);
     }),
     async () => {
-      const from = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10);
+      const from = new Date(Date.now() - 370 * 864e5).toISOString().slice(0, 10);
       const csv = await text(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500&cosd=${from}`, { timeout: 90000 });
       return csv.trim().split('\n').slice(1).map((l) => l.split(',')).map(([d, v]) => ({ d, v: Number(v) })).filter((p) => p.v);
     },
   ]);
   await add('gold', 'Oro', '$/oz', 'vía PAXG', [
-    () => series('https://api.coingecko.com/api/v3/coins/pax-gold/market_chart?vs_currency=usd&days=30&interval=daily', (j) => j.prices.map(([t, v]) => ({ d: dayOf(t), v }))),
+    () => series('https://api.coingecko.com/api/v3/coins/pax-gold/market_chart?vs_currency=usd&days=365&interval=daily', (j) => j.prices.map(([t, v]) => ({ d: dayOf(t), v }))),
   ]);
   await add('btc', 'Bitcoin', '$', '', [
-    () => series('https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=30&interval=daily', (j) => j.prices.map(([t, v]) => ({ d: dayOf(t), v }))),
+    () => series('https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=365&interval=daily', (j) => j.prices.map(([t, v]) => ({ d: dayOf(t), v }))),
   ]);
   return out;
 }
