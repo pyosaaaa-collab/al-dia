@@ -6,7 +6,7 @@ on:
     - cron: "7 * * * *"
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, claude/radar]
 permissions:
   contents: read
   pages: write
@@ -22,10 +22,14 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci
+      - name: Traer los informes del radar (cifrados, rama claude/radar)
+        run: git fetch --depth=1 origin claude/radar && git checkout FETCH_HEAD -- radar/ || echo "Aún no hay informes del radar"
       - name: Recuperar lo ya descargado
         uses: actions/cache@v4
         with:
@@ -36,6 +40,7 @@ jobs:
         run: npm run fetch
         env:
           AL_DIA_PASSWORD: ${{ secrets.AL_DIA_PASSWORD }}
+          RADAR_PRIVATE_KEY: ${{ secrets.RADAR_PRIVATE_KEY }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

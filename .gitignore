@@ -4,3 +4,4 @@ cache/
 public/data.json
 public/data.enc.json
 .env
+.keys/

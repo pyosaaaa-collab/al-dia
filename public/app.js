@@ -43,7 +43,8 @@ const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 
 function render() {
   const fresh = data.items.filter((i) => !seen.has(i.id));
-  const news = fresh.filter((i) => i.type !== 'video');
+  const radar = fresh.filter((i) => i.type === 'radar');
+  const news = fresh.filter((i) => i.type === 'article' || i.type === 'post');
   const videos = fresh.filter((i) => i.type === 'video');
   const app = $('#app');
   const updated = data.generatedAt ? `Actualizado ${ago(data.generatedAt)}` : '';
@@ -60,7 +61,14 @@ function render() {
     return;
   }
 
-  const card = (i) => i.type === 'video' ? `
+  const radarCard = (i) => `
+    <div class="card radar glass" data-id="${esc(i.id)}">
+      <button class="open" data-open="${esc(i.id)}">
+        <div class="meta"><div class="stamp">Radar de competidores · ${new Date(i.date).toLocaleDateString('es-ES')}</div><div class="title">${esc(i.title)}</div><div class="more">Leer informe</div></div>
+      </button>
+      <button class="dismiss glass" data-dismiss="${esc(i.id)}" aria-label="Marcar como visto">${CHECK}</button>
+    </div>`;
+  const card = (i) => i.type === 'radar' ? radarCard(i) : i.type === 'video' ? `
     <div class="card video glass" data-id="${esc(i.id)}">
       <button class="open" data-open="${esc(i.id)}">
         <div class="thumb" style="background-image:url('${esc(i.image)}')"><span class="dur">${dur(i.duration)}</span></div>
@@ -85,6 +93,7 @@ function render() {
   app.innerHTML = `
     <header class="top glass"><h1>Al día</h1><span class="count">${fresh.length} nuevo${fresh.length === 1 ? '' : 's'}</span></header>
     <p class="updated">${updated}</p>
+    ${section('Demian Partners', radar, 'radar')}
     ${section('Noticias', news, 'news')}
     ${section('Vídeos', videos, 'videos')}
     ${data.errors?.length ? `<p class="err">No se pudo actualizar: ${esc(data.errors.join(', '))}</p>` : ''}`;

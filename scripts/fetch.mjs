@@ -233,11 +233,51 @@ async function fetchTelegram(src) {
   return out;
 }
 
+// ---------- Radar diario de competidores (informes cifrados que sube la tarea en la nube) ----------
+async function fetchRadar() {
+  const pem = process.env.RADAR_PRIVATE_KEY;
+  if (!pem) return [];
+  const { readdir } = await import('node:fs/promises');
+  const { privateDecrypt, createDecipheriv, constants } = await import('node:crypto');
+  const dir = new URL('radar/', ROOT);
+  let files = [];
+  try { files = (await readdir(dir)).filter((f) => /^\d{4}-\d{2}-\d{2}\.enc\.json$/.test(f)); } catch { return []; }
+  const out = [];
+  for (const f of files.sort().reverse().slice(0, 7)) {
+    const date = f.slice(0, 10);
+    if (now - Date.parse(`${date}T12:00:00Z`) > sources.maxAgeDays * 24 * HOUR) continue;
+    try {
+      const box = JSON.parse(await readFile(new URL(f, dir), 'utf8'));
+      const key = privateDecrypt({ key: pem, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(box.key, 'base64'));
+      const raw = Buffer.from(box.data, 'base64');
+      const d = createDecipheriv('aes-256-gcm', key, Buffer.from(box.iv, 'base64'));
+      d.setAuthTag(raw.subarray(raw.length - 16));
+      const r = JSON.parse(Buffer.concat([d.update(raw.subarray(0, raw.length - 16)), d.final()]).toString('utf8'));
+      if (!r.hayNovedades) continue; // Solo se enseña si hay algo que enseñar.
+      const fuentes = (r.fuentes || []).filter((x) => /^https?:\/\//.test(x.url))
+        .map((x) => `<li><a href="${x.url.replace(/"/g, '%22')}">${String(x.titulo || x.url).replace(/</g, '&lt;')}</a></li>`).join('');
+      out.push({
+        id: `radar:${date}`,
+        type: 'radar',
+        source: 'Radar de competidores',
+        title: r.titular,
+        date: `${date}T07:00:00Z`,
+        image: null,
+        body: sanitize(r.html + (fuentes ? `<h3>Fuentes</h3><ul>${fuentes}</ul>` : ''), 'https://www.google.com/'),
+      });
+    } catch (e) {
+      console.warn('  radar ilegible', f, e.message);
+    }
+  }
+  return out;
+}
+
 // ---------- Main ----------
 const jobs = [
   ...sources.youtube.map((s) => ['YouTube', s, fetchYoutube]),
   ...sources.rss.map((s) => ['RSS', s, fetchRss]),
   ...sources.telegram.map((s) => ['Telegram', s, fetchTelegram]),
+  ['Radar', { name: 'Radar de competidores' }, fetchRadar],
 ];
 const results = [];
 const errors = [];

@@ -6,41 +6,45 @@
 <title>Al día</title>
 <meta name="description" content="Solo lo nuevo de mis fuentes. Cuando se acaba, se acaba.">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#e9efe9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1412" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#EFEEEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15161A" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Al día">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
+  /* Identidad Demian Partners: crema, tinta, burdeos y terracota; Newsreader + Archivo */
   :root {
-    --bg: #e9efe9;
-    --blob-1: #9fd9bd; --blob-2: #f6c9a8; --blob-3: #b9c3f2; --blob-4: #f3e3a2;
-    --ink: #10201a; --muted: rgba(16, 32, 26, .58);
-    --glass: rgba(255, 255, 255, .42);
-    --glass-strong: rgba(255, 255, 255, .72);
-    --glass-edge: rgba(255, 255, 255, .75);
-    --glass-edge-low: rgba(255, 255, 255, .18);
-    --glass-shadow: 0 10px 30px rgba(20, 50, 40, .12), 0 2px 6px rgba(20, 50, 40, .06);
-    --accent: #1f6b4c; --accent-ink: #fff;
-    --serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
-    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-    --blur: blur(26px) saturate(190%);
+    --bg: #EFEEEA;
+    --blob-1: #E7B596; --blob-2: #C98F98; --blob-3: #E9DFCF; --blob-4: #D98A5B;
+    --ink: #15161A; --text: #3A3A3A; --muted: #484848; --detail: #924D35;
+    --glass: rgba(247, 245, 241, .55);
+    --glass-strong: rgba(247, 245, 241, .86);
+    --glass-edge: rgba(255, 255, 255, .8);
+    --glass-edge-low: rgba(22, 22, 22, .12);
+    --glass-shadow: 0 10px 30px rgba(21, 22, 26, .10), 0 2px 6px rgba(21, 22, 26, .05);
+    --accent: #6E2231; --accent-ink: #EFEEEA; --link: #6E2231; --stamp: #D98A5B;
+    --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+    --sans: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+    --blur: blur(26px) saturate(170%);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0c1412;
-      --blob-1: #1d5c45; --blob-2: #5a3422; --blob-3: #2b3570; --blob-4: #4c4416;
-      --ink: #eef3ef; --muted: rgba(238, 243, 239, .6);
-      --glass: rgba(255, 255, 255, .08);
-      --glass-strong: rgba(22, 30, 27, .72);
-      --glass-edge: rgba(255, 255, 255, .22);
-      --glass-edge-low: rgba(255, 255, 255, .04);
-      --glass-shadow: 0 10px 30px rgba(0, 0, 0, .35);
-      --accent: #8fe0b8; --accent-ink: #0b2219;
+      --bg: #15161A;
+      --blob-1: #6E2231; --blob-2: #924D35; --blob-3: #2a2b31; --blob-4: #D98A5B;
+      --ink: #EFEEEA; --text: #E0DDD8; --muted: rgba(239, 238, 234, .62); --detail: #E7A47C;
+      --glass: rgba(239, 238, 234, .07);
+      --glass-strong: rgba(21, 22, 26, .78);
+      --glass-edge: rgba(239, 238, 234, .22);
+      --glass-edge-low: rgba(239, 238, 234, .05);
+      --glass-shadow: 0 10px 30px rgba(0, 0, 0, .4);
+      --accent: #D98A5B; --accent-ink: #15161A; --link: #E7A47C; --stamp: #D98A5B;
     }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -81,12 +85,12 @@
     margin: 14px 0 0; padding: 12px 18px; border-radius: 26px;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
   }
-  header.top h1 { font-family: var(--serif); font-size: 28px; letter-spacing: -.02em; margin: 0; }
+  header.top h1 { font-family: var(--serif); font-style: italic; font-weight: 500; font-size: 30px; letter-spacing: -.01em; margin: 0; }
   header.top .count { font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); }
   .updated { color: var(--muted); font-size: 13px; margin: 12px 6px 0; }
 
   section { margin-top: 26px; }
-  section > h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 6px 12px; display: flex; justify-content: space-between; align-items: center; }
+  section > h2 { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin: 0 6px 12px; display: flex; justify-content: space-between; align-items: center; }
   section > h2 button { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; padding: 7px 13px; border-radius: 999px; }
 
   .list { display: grid; gap: 14px; }
@@ -97,8 +101,8 @@
   .card .open { display: flex; flex: 1; min-width: 0; text-align: left; padding: 8px; gap: 2px; }
   .card.article .thumb { width: 104px; min-height: 104px; flex: none; border-radius: 17px; background: rgba(0,0,0,.08) center/cover no-repeat; }
   .card .meta { padding: 6px 44px 8px 12px; min-width: 0; align-self: center; }
-  .card .src { font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 500; }
-  .card .title { font-family: var(--serif); font-size: 17px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .card .src { font-size: 11px; color: var(--detail); margin-bottom: 5px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
+  .card .title { font-family: var(--serif); font-weight: 500; color: var(--ink); font-size: 17.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .card.video .open { flex-direction: column; }
   .card.video .thumb { aspect-ratio: 16/9; width: 100%; border-radius: 17px; background: #000 center/cover no-repeat; position: relative; }
   .card.video .meta { align-self: stretch; padding: 10px 48px 8px 8px; }
@@ -106,6 +110,12 @@
     position: absolute; right: 9px; bottom: 9px; color: #fff; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; font-variant-numeric: tabular-nums;
     background: rgba(0,0,0,.35); -webkit-backdrop-filter: blur(12px) saturate(160%); backdrop-filter: blur(12px) saturate(160%); border: 1px solid rgba(255,255,255,.25);
   }
+  .card.radar { border-left: 3px solid #B14E4E; }
+  .card.radar .meta { padding: 14px 52px 14px 12px; }
+  .card.radar .stamp { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; color: var(--stamp); margin-bottom: 7px; }
+  .card.radar .title { font-size: 19px; -webkit-line-clamp: 5; }
+  .card.radar .more { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--link); }
+  .reader .body h2, .reader .body h3 { font-family: var(--sans); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin: 28px 0 10px; padding-top: 18px; border-top: 1px solid var(--glass-edge-low); }
   .dismiss { position: absolute; right: 10px; bottom: 10px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); z-index: 1; }
   .dismiss svg { width: 17px; height: 17px; }
   .dismiss:active, .pill:active { transform: scale(.94); }
@@ -115,14 +125,14 @@
   /* Pantalla final y contraseña */
   .center { min-height: 78vh; display: grid; place-items: center; }
   .panel { width: min(420px, 100%); padding: 34px 26px 28px; border-radius: 32px; text-align: center; }
-  .panel .mark { width: 74px; height: 74px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; margin: 0 auto 20px; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 24px rgba(31,107,76,.3); }
+  .panel .mark { width: 74px; height: 74px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; margin: 0 auto 20px; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 8px 24px rgba(110,34,49,.28); }
   .panel .mark svg { width: 36px; height: 36px; }
   .panel h2 { font-family: var(--serif); font-size: 30px; margin: 0 0 10px; }
   .panel p { color: var(--muted); margin: 0 0 6px; line-height: 1.5; }
   .panel form { margin-top: 20px; display: grid; gap: 12px; }
   .panel input { width: 100%; padding: 14px 18px; border-radius: 18px; font-size: 17px; outline: none; text-align: center; }
   .panel input:focus { box-shadow: var(--glass-shadow), 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
-  .primary { padding: 14px; border-radius: 18px; font-weight: 600; font-size: 16px; background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 8px 22px rgba(31,107,76,.25); }
+  .primary { padding: 14px; border-radius: 18px; font-weight: 600; font-size: 16px; background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 8px 22px rgba(110,34,49,.22); }
   .panel .bad { color: #c0392b; font-size: 14px; min-height: 20px; margin: 0; }
 
   /* Lector y reproductor */
@@ -140,11 +150,11 @@
   .reader .inner { padding: 4px 10px 0; }
   .reader h1 { font-family: var(--serif); font-size: 27px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -.01em; }
   .reader .when { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
-  .reader .body { font-family: var(--serif); font-size: 19px; line-height: 1.6; }
+  .reader .body { font-family: var(--serif); font-size: 19px; line-height: 1.6; color: var(--text); }
   .reader .body img { max-width: 100%; height: auto; border-radius: 14px; }
   .reader .body figure { margin: 18px 0; }
   .reader .body figcaption { font-family: var(--sans); font-size: 13px; color: var(--muted); }
-  .reader .body a { color: var(--accent); }
+  .reader .body a { color: var(--link); }
   .reader .body blockquote { margin: 18px 0; padding-left: 14px; border-left: 3px solid var(--glass-edge); color: var(--muted); }
   .reader .finish { margin-top: 30px; width: 100%; }
 
