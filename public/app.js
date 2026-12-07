@@ -67,6 +67,54 @@ function deck(i) {
   const d = first.length > 200 ? first.slice(0, 197).trimEnd() + '…' : first;
   return d && d !== i.title ? d : '';
 }
+// ---------- Mini gráficas de mercados ----------
+const nf = (v, d = 0) => v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
+function spark(points, w = 120, h = 34) {
+  const vs = points.map((p) => p.v), min = Math.min(...vs), max = Math.max(...vs), span = max - min || 1;
+  const xy = vs.map((v, i) => `${(i / (vs.length - 1) * w).toFixed(1)},${(h - 2 - (v - min) / span * (h - 4)).toFixed(1)}`);
+  const up = vs[vs.length - 1] >= vs[0];
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+    <polyline points="0,${h} ${xy.join(' ')} ${w},${h}" class="area ${up ? 'up' : 'down'}"/>
+    <polyline points="${xy.join(' ')}" class="line ${up ? 'up' : 'down'}"/></svg>`;
+}
+function marketsStrip() {
+  const ms = data.markets || [];
+  if (!ms.length) return '';
+  return `<div class="markets">${ms.map((m) => {
+    const p = m.points, last = p[p.length - 1].v, prev = p[p.length - 2]?.v ?? last, first = p[0].v;
+    const day = (last / prev - 1) * 100, month = (last / first - 1) * 100;
+    const dec = m.key === 'btc' || m.key === 'spx' ? 0 : 0;
+    const val = m.key === 'spx' ? nf(last, 0) : `${nf(last, dec)} $`;
+    const pct = (x) => `${x >= 0 ? '▲' : '▼'} ${nf(Math.abs(x), 1)} %`;
+    return `<div class="mkt">
+      <div class="mkt-head"><span class="mkt-name">${esc(m.name)}</span><span class="mkt-chg ${day >= 0 ? 'up' : 'down'}">${pct(day)}</span></div>
+      <div class="mkt-val">${val}</div>
+      ${spark(p)}
+      <div class="mkt-foot">30 días · <span class="${month >= 0 ? 'up' : 'down'}">${pct(month)}</span>${m.note ? ` · ${esc(m.note)}` : ''}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+// ---------- Hueco fijo del radar: siempre visible, con su estado ----------
+function radarSlot(radar, dismissBtn) {
+  if (radar.length) return radar.map((i) => `
+    <div class="card radar-box" data-id="${esc(i.id)}">
+      <button class="open" data-open="${esc(i.id)}">
+        <span class="stamp">Radar de competidores · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
+        <span class="title">${esc(i.title)}</span><span class="more">Leer informe →</span>
+      </button>${dismissBtn(i)}
+    </div>`).join('');
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  const st = data.radarStatus;
+  const hour = Number(new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', hour12: false }));
+  let msg;
+  if (st?.date === today && !st.hayNovedades) msg = 'Hoy el radar no ha encontrado nada relevante sobre competidores.';
+  else if (st?.date === today) msg = 'Ya has leído el informe de hoy.';
+  else if (hour < 9) msg = 'El informe de hoy llega sobre las 8:00–9:00.';
+  else msg = st ? `Aún no ha llegado el informe de hoy. El último fue del ${new Date(st.date).toLocaleDateString('es-ES')}.` : 'El primer informe llegará mañana sobre las 8:00–9:00.';
+  return `<div class="radar-box idle"><span class="stamp">Radar de competidores</span><span class="title">${msg}</span></div>`;
+}
+
 const longDate = () => new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 function render() {
@@ -91,7 +139,9 @@ function render() {
 
   if (!fresh.length) {
     app.innerHTML = `
-      <div class="center"><div class="panel">
+      <header class="masthead"><h1>Al día</h1><div class="dateline"><span>${longDate()}</span><b>Al día</b></div></header>
+      ${marketsStrip()}
+      <div class="center" style="min-height:60vh"><div class="panel">
         <div class="mark">— Fin de la edición —</div>
         <h2>Estás al día</h2>
         <p>No hay nada nuevo de tus fuentes.</p>
@@ -126,16 +176,12 @@ function render() {
       <h1>Al día</h1>
       <div class="dateline"><span>${longDate()}</span><b>${fresh.length} nuevo${fresh.length === 1 ? '' : 's'}</b></div>
     </header>
+    ${marketsStrip()}
 
     <div class="layout"><div class="main">
-    ${radar.map((i) => `
-      <section class="radar-sec"><div class="kicker"><span>Demian Partners <em>· Radar</em></span></div>
-        <div class="card radar-box" data-id="${esc(i.id)}">
-          <button class="open" data-open="${esc(i.id)}">
-            <span class="stamp">Radar de competidores · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
-            <span class="title">${esc(i.title)}</span><span class="more">Leer informe →</span>
-          </button>${dismissBtn(i)}
-        </div></section>`).join('')}
+    <section class="radar-sec"><div class="kicker"><span>Demian Partners <em>· Radar diario</em></span></div>
+      ${radarSlot(radar, dismissBtn)}
+    </section>
 
     <div class="news-cols">
     ${order.filter((k) => groups[k]?.length).map((k, gi) => `

@@ -164,12 +164,39 @@
   .toast.on { transform: translateX(-50%) translateY(0); }
   .toast button { font-weight: 700; color: var(--stamp); padding: 4px 6px; }
 
+
+  /* Mercados: tres mini gráficas */
+  .markets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--rule-strong); }
+  .mkt { padding: 10px 10px 9px; border-left: 1px solid var(--rule); min-width: 0; }
+  .mkt:first-child { border-left: 0; padding-left: 0; }
+  .mkt:last-child { padding-right: 0; }
+  .mkt-head { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+  .mkt-name { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+  .mkt-chg { font-size: 10.5px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .mkt-val { font-family: var(--serif); font-size: 19px; font-weight: 500; margin: 2px 0 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .spark { display: block; width: 100%; height: 30px; }
+  .spark .line { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+  .spark .line.up { stroke: #2E6B4F; } .spark .line.down { stroke: var(--alert); }
+  .spark .area { stroke: none; } .spark .area.up { fill: rgba(46,107,79,.08); } .spark .area.down { fill: rgba(177,78,78,.08); }
+  .mkt-foot { margin-top: 4px; font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .up { color: #2E6B4F; } .down { color: var(--alert); }
+  @media (max-width: 380px) { .mkt-val { font-size: 16px; } .mkt { padding-left: 7px; padding-right: 7px; } }
+
+  /* Radar sin informe: el hueco se queda, en gris */
+  .radar-box.idle { border-left-color: var(--rule); }
+  .radar-box.idle .title { font-size: 17px; color: var(--muted); font-style: italic; display: block; margin: 6px 0 0; }
   /* ===== Ordenador: periódico digital a varias columnas, vídeos siempre a la vista ===== */
   @media (min-width: 1024px) {
     .wrap { max-width: 1380px; padding: 0 32px 48px; }
     .masthead { padding-top: 26px; }
     .masthead h1 { font-size: 72px; }
     .masthead .dateline { margin-top: 16px; font-size: 12px; }
+    .markets { margin-top: 0; }
+    .mkt { padding: 14px 22px 12px; }
+    .mkt-val { font-size: 26px; }
+    .spark { height: 40px; }
+    .mkt-name, .mkt-chg { font-size: 11.5px; }
+    .mkt-foot { font-size: 11px; }
     .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 0 36px; align-items: start; }
     .layout > .main { min-width: 0; }
 
