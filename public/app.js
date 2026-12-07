@@ -320,7 +320,7 @@ function askPassword(wrong) {
       <h2>Al día</h2>
       <p>Escribe tu contraseña. Solo te la pediré una vez en este dispositivo.</p>
       <form id="passForm">
-        <input id="passInput" type="password" autocomplete="current-password" placeholder="Contraseña" required>
+        <input id="passInput" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Contraseña" required>
         <p class="bad">${wrong ? 'Contraseña incorrecta' : ''}</p>
         <button class="primary" type="submit">Entrar</button>
       </form>
