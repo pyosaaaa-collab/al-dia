@@ -6,8 +6,8 @@
 <title>Al día</title>
 <meta name="description" content="Solo lo nuevo de mis fuentes. Cuando se acaba, se acaba.">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#EFEEEA" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#15161A" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -23,18 +23,11 @@
   /* Al día — portada de periódico con la identidad de Demian Partners
      (crema, tinta, burdeos, terracota; Newsreader para titulares, Archivo para el resto) */
   :root {
-    --paper: #EFEEEA; --card: #F7F5F1; --ink: #15161A; --text: #3A3A3A; --muted: #6a6862;
+    --paper: #FFFFFF; --card: #F7F5F1; --ink: #15161A; --text: #3A3A3A; --muted: #6a6862;
     --rule: #DCD8D1; --rule-strong: #15161A; --detail: #924D35; --link: #6E2231; --accent: #6E2231;
     --accent-ink: #EFEEEA; --stamp: #D98A5B; --alert: #B14E4E;
     --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
     --sans: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --paper: #15161A; --card: #1d1e23; --ink: #EFEEEA; --text: #D9D6CF; --muted: #9b988f;
-      --rule: #2e2f35; --rule-strong: #EFEEEA; --detail: #E7A47C; --link: #E7A47C; --accent: #D98A5B;
-      --accent-ink: #15161A;
-    }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html { background: var(--paper); }
@@ -170,6 +163,65 @@
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 20px); transform: translateX(-50%) translateY(140px); padding: 10px 10px 10px 16px; display: flex; gap: 14px; align-items: center; font-size: 14px; background: var(--ink); color: var(--paper); transition: transform .3s; z-index: 20; white-space: nowrap; }
   .toast.on { transform: translateX(-50%) translateY(0); }
   .toast button { font-weight: 700; color: var(--stamp); padding: 4px 6px; }
+
+  /* ===== Ordenador: periódico digital a varias columnas, vídeos siempre a la vista ===== */
+  @media (min-width: 1024px) {
+    .wrap { max-width: 1380px; padding: 0 32px 48px; }
+    .masthead { padding-top: 26px; }
+    .masthead h1 { font-size: 72px; }
+    .masthead .dateline { margin-top: 16px; font-size: 12px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 0 36px; align-items: start; }
+    .layout > .main { min-width: 0; }
+
+    /* Radar a lo ancho, como un aviso de portada */
+    .radar-sec { margin-top: 22px; }
+    .radar-box { display: block; padding: 18px 22px; }
+    .radar-box .title { font-size: 26px; max-width: 900px; }
+
+    /* Las tres secciones de noticias, en columnas con filete entre ellas */
+    .news-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 26px; }
+    .news-cols .news-sec { margin-top: 0; padding: 0 20px; border-left: 1px solid var(--rule); }
+    .news-cols .news-sec:first-child { padding-left: 0; border-left: 0; }
+    .news-cols .news-sec:last-child { padding-right: 0; }
+    .news-cols .row .open { grid-template-columns: 1fr; }
+    .news-cols .row .num { display: none; }
+    .news-cols .row .thumb { display: none; }
+    .news-cols .row .title { font-size: 17px; }
+    /* La primera noticia de cada columna, con foto grande */
+    .news-cols .row:first-child .open { grid-template-columns: 1fr; }
+    .news-cols .row:first-child .num { display: none; }
+    .news-cols .row:first-child .thumb { display: block; order: -1; width: 100%; height: auto; aspect-ratio: 3/2; margin: 4px 0 10px; }
+    .news-cols .row:first-child .title { font-size: 23px; line-height: 1.18; }
+    .news-cols .row:first-child .open > span:nth-child(2) { order: 1; }
+
+    /* Receta a lo ancho: foto a la izquierda, título a la derecha */
+    .recipe-sec { margin-top: 30px; }
+    .recipe-box .open { display: grid; grid-template-columns: 320px 1fr; gap: 0 22px; align-items: center; }
+    .recipe-box .hero-img { grid-row: span 2; margin: 0; }
+    .recipe-box .title { font-size: 30px; align-self: start; }
+    .recipe-box .src { align-self: end; }
+
+    /* Columna de vídeos: fija al hacer scroll, con su propio desplazamiento */
+    .side { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; margin-top: 26px; padding-left: 24px; border-left: 1px solid var(--rule-strong); scrollbar-width: thin; }
+    .side section { margin-top: 0; }
+    .side .vbig { padding: 12px 0 14px; }
+    .side .vbig .thumb { margin-bottom: 8px; }
+    .side .vbig .thumb::after { width: 42px; height: 42px; margin: -21px 0 0 -21px; background-size: 22px; }
+    .side .vbig .title { font-size: 16.5px; }
+
+    .foot { margin-top: 40px; }
+    .dismiss { opacity: .55; }
+    .card:hover .dismiss { opacity: 1; }
+    .card .open:hover .title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+    /* Lector más ancho en pantalla grande */
+    .reader { max-width: 720px; }
+    .reader h1 { font-size: 38px; }
+  }
+  @media (min-width: 1024px) and (max-width: 1200px) {
+    .news-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .news-cols .news-sec:nth-child(3) { grid-column: 1 / -1; padding: 0; border-left: 0; margin-top: 26px; }
+  }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>

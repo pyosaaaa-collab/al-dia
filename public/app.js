@@ -121,15 +121,15 @@ function render() {
       </button>${dismissBtn(i)}
     </div>`;
 
-  let n = 0;
   app.innerHTML = `
     <header class="masthead">
       <h1>Al día</h1>
       <div class="dateline"><span>${longDate()}</span><b>${fresh.length} nuevo${fresh.length === 1 ? '' : 's'}</b></div>
     </header>
 
+    <div class="layout"><div class="main">
     ${radar.map((i) => `
-      <section><div class="kicker"><span>Demian Partners <em>· Radar</em></span></div>
+      <section class="radar-sec"><div class="kicker"><span>Demian Partners <em>· Radar</em></span></div>
         <div class="card radar-box" data-id="${esc(i.id)}">
           <button class="open" data-open="${esc(i.id)}">
             <span class="stamp">Radar de competidores · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
@@ -137,13 +137,15 @@ function render() {
           </button>${dismissBtn(i)}
         </div></section>`).join('')}
 
+    <div class="news-cols">
     ${order.filter((k) => groups[k]?.length).map((k, gi) => `
-      <section>${kicker(k, groups[k], 'g' + gi)}
-        <div class="list g${gi}">${groups[k].map((i) => row(i, ++n)).join('')}</div>
+      <section class="news-sec">${kicker(k, groups[k], 'g' + gi)}
+        <div class="list g${gi}">${groups[k].map((i, idx) => row(i, idx + 1)).join('')}</div>
       </section>`).join('')}
+    </div>
 
     ${recipes.map((i) => `
-      <section><div class="kicker"><span>Receta del día</span></div>
+      <section class="recipe-sec"><div class="kicker"><span>Receta del día</span></div>
         <div class="card recipe-box" data-id="${esc(i.id)}">
           <button class="open" data-open="${esc(i.id)}">
             ${i.image ? `<span class="hero-img" style="display:block;background-image:url('${esc(i.image)}')"></span>` : ''}
@@ -152,7 +154,9 @@ function render() {
           </button>${dismissBtn(i)}
         </div></section>`).join('')}
 
-    ${videos.length ? `<section>${kicker('Vídeos', videos, 'videos')}<div class="list videos">${videos.map(vrow).join('')}</div></section>` : ''}
+    </div>
+    ${videos.length ? `<aside class="side"><section>${kicker('Vídeos', videos, 'videos')}<div class="list videos">${videos.map(vrow).join('')}</div></section></aside>` : ''}
+    </div>
 
     <footer class="foot">
       <div>${updated} · Cuando se acaba, se acaba.</div>
