@@ -71,7 +71,7 @@ function render() {
   const card = (i) => i.type === 'radar' ? radarCard(i) : i.type === 'video' ? `
     <div class="card video glass" data-id="${esc(i.id)}">
       <button class="open" data-open="${esc(i.id)}">
-        <div class="thumb" style="background-image:url('${esc(i.image)}')"><span class="dur">${dur(i.duration)}</span></div>
+        <div class="thumb" style="background-image:url('${esc(i.image)}')">${i.duration ? `<span class="dur">${dur(i.duration)}</span>` : ''}</div>
         <div class="meta"><div class="src">${esc(i.source)} · ${ago(i.date)}</div><div class="title">${esc(i.title)}</div></div>
       </button>
       <button class="dismiss glass" data-dismiss="${esc(i.id)}" aria-label="Marcar como visto">${CHECK}</button>
@@ -157,7 +157,7 @@ function loadYT() {
 async function openVideo(item) {
   $('#videoSrc').textContent = item.source;
   $('#videoTitle').textContent = item.title;
-  $('#videoMeta').textContent = `${dur(item.duration)} · ${ago(item.date)}`;
+  $('#videoMeta').textContent = item.duration ? `${dur(item.duration)} · ${ago(item.date)}` : ago(item.date);
   $('#videoSheet').classList.add('on');
   history.pushState({ sheet: 1 }, '');
   await loadYT();

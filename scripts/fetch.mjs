@@ -100,15 +100,18 @@ function sanitize(html, base) {
 }
 
 // ---------- YouTube ----------
+// Los Shorts ya vienen marcados en el feed (enlace /shorts/). Aquí solo intentamos la duración real.
+// Desde servidores de GitHub YouTube a veces no la da: entonces el vídeo sale igual, sin la etiqueta.
 async function youtubeVideoMeta(id) {
-  // /shorts/ID responde 200 si es un Short y redirige (303) si es un vídeo normal.
-  const s = await get(`https://www.youtube.com/shorts/${id}`, { method: 'HEAD', redirect: 'manual', headers: { Cookie: YT_COOKIE } });
-  const isShort = s.status === 200;
-  if (isShort) return { isShort: true };
-  const page = await text(`https://www.youtube.com/watch?v=${id}`, { headers: { Cookie: YT_COOKIE } });
-  const m = page.match(/"lengthSeconds":"(\d+)"/);
-  const upcoming = /"isUpcoming":true/.test(page);
-  return { isShort: false, duration: m ? Number(m[1]) : null, upcoming };
+  for (const url of [`https://www.youtube.com/watch?v=${id}`, `https://www.youtube.com/embed/${id}`]) {
+    try {
+      const page = await text(url, { headers: { Cookie: YT_COOKIE } });
+      if (/"isUpcoming":true/.test(page)) return { upcoming: true };
+      const m = page.match(/"lengthSeconds":"?(\d+)/) || page.match(/"approxDurationMs":"(\d+)"/);
+      if (m) return { duration: m[0].includes('Ms') ? Math.round(Number(m[1]) / 1000) : Number(m[1]) };
+    } catch {}
+  }
+  return { duration: null };
 }
 
 async function fetchYoutube(src) {
@@ -123,17 +126,15 @@ async function fetchYoutube(src) {
     const link = e.getElementsByTagName('link')[0]?.getAttribute('href') || '';
     if (!vid || now - Date.parse(published) > sources.maxAgeDays * 24 * HOUR) continue;
     // Un enlace /shorts/ en el propio feed ya delata un Short.
-    if (link.includes('/shorts/')) continue;
+    if (link.includes('/shorts/') || /#shorts\b/i.test(title || '')) continue;
     items.push({ id: `yt:${vid}`, vid, title, published });
   }
   const out = await pool(items, 4, async (it) => {
     let meta = prevById.get(it.id);
-    if (!meta || meta.duration == null) {
-      try { meta = await youtubeVideoMeta(it.vid); } catch (e) { console.warn('  meta falló', it.vid, e.message); return null; }
-    }
-    if (meta.isShort || meta.upcoming || !meta.duration) return null;
-    // Por si acaso: nada de menos de 70 s (los Shorts duran como mucho 3 min y se filtran arriba).
-    if (meta.duration < 70) return null;
+    if (!meta || meta.duration == null) meta = await youtubeVideoMeta(it.vid);
+    if (meta.upcoming) return null;
+    // Por si acaso: nada de menos de 70 s cuando sabemos la duración.
+    if (meta.duration != null && meta.duration < 70) return null;
     return {
       id: it.id,
       type: 'video',
@@ -142,8 +143,7 @@ async function fetchYoutube(src) {
       date: it.published,
       videoId: it.vid,
       image: `https://i.ytimg.com/vi/${it.vid}/hqdefault.jpg`,
-      duration: meta.duration,
-      isShort: false,
+      duration: meta.duration ?? null,
     };
   });
   return out.filter(Boolean);
