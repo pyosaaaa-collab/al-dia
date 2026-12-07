@@ -206,6 +206,13 @@
   .auction .title { font-size: 17px; line-height: 1.25; margin: 3px 0 4px; }
   .auction .auc-meta { font-size: 12.5px; color: var(--muted); }
   .auc-empty { margin: 10px 0 2px; font-size: 14px; color: var(--muted); font-style: italic; font-family: var(--serif); }
+
+  /* Huecos de radar sin informe: compactos, para no empujar las noticias */
+  .radar-box.idle { padding: 9px 14px 10px; margin-top: 8px; }
+  .radar-box.idle .stamp { font-size: 9.5px; }
+  .radar-box.idle .title { font-size: 15px; margin-top: 3px; }
+  .briefs .auctions { margin-top: 8px; }
+  .briefs .ai-sec { margin-top: 22px; }
   /* ===== Ordenador: periódico digital a varias columnas, vídeos siempre a la vista ===== */
   @media (min-width: 1024px) {
     .wrap { max-width: 1380px; padding: 0 32px 48px; }
@@ -222,10 +229,14 @@
     .layout > .main { min-width: 0; }
 
     /* Radar a lo ancho, como un aviso de portada */
-    .radar-sec { margin-top: 22px; }
     .radar-box { display: block; padding: 18px 22px; }
     .radar-box .title { font-size: 26px; max-width: 900px; }
 
+    /* Demian Partners e IA, uno al lado del otro */
+    .briefs { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 28px; align-items: start; margin-top: 22px; }
+    .briefs > section { margin-top: 0 !important; }
+    /* Si la primera noticia de una columna no tiene foto, que no descuadre */
+    .news-cols .row:first-child:not(:has(.thumb)) .title { font-size: 23px; }
     /* Las tres secciones de noticias, en columnas con filete entre ellas */
     .news-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 26px; }
     .news-cols .news-sec { margin-top: 0; padding: 0 20px; border-left: 1px solid var(--rule); }

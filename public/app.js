@@ -295,6 +295,7 @@ function render() {
     ${marketsStrip()}
 
     <div class="layout"><div class="main">
+    <div class="briefs">
     <section class="radar-sec"><div class="kicker"><span>Demian Partners <em>· Radar diario</em></span></div>
       ${radarSlot(radar, dismissBtn)}
       ${fresh.filter((i) => i.type === 'weekly').map((i) => `
@@ -316,6 +317,7 @@ function render() {
           </button>${dismissBtn(i)}
         </div>`).join('') || idleSlot({ label: 'Radar IA y emprendimiento', st: data.aiStatus, kind: 'diario' })}
     </section>
+    </div>
 
     <div class="news-cols">
     ${order.filter((k) => groups[k]?.length).map((k, gi) => `
@@ -626,4 +628,20 @@ load();
 // Al volver a la app desde segundo plano, recarga por si hay algo nuevo.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !current) load(); });
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// ---------- Actualización automática ----------
+// Cuando publico una versión nueva, la app la coge sola: comprueba al abrir y al volver a ella,
+// y se recarga una vez en cuanto la nueva versión toma el control (sin que tengas que hacer nada).
+if ('serviceWorker' in navigator) {
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading || current) return; // no recargar si estás leyendo algo
+    reloading = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    const check = () => reg.update().catch(() => {});
+    check();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    setInterval(check, 30 * 60 * 1000);
+  }).catch(() => {});
+}
