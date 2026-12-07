@@ -1,5 +1,5 @@
 // Guarda la app para que abra al instante; los datos siempre se piden frescos.
-const CACHE = 'aldia-v14';
+const CACHE = 'aldia-v15';
 const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'favicon-64.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {

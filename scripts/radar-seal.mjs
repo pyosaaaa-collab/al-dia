@@ -16,7 +16,8 @@
 //     "direccion": "…", "valor": "Tipo de subasta: 180.000 €", "fin": "AAAA-MM-DD",
 //     "organismo": "Hacienda · DEH Salamanca", "url": "https://…" }]
 // }
-// Escribe radar/AAAA-MM-DD.enc.json
+// Opcional: "tipo": "semanal" para el radar semanal de retail.
+// Escribe radar/AAAA-MM-DD.enc.json (o radar/semanal-AAAA-MM-DD.enc.json)
 import { readFile, writeFile } from 'node:fs/promises';
 import { publicEncrypt, randomBytes, createCipheriv, constants } from 'node:crypto';
 
@@ -35,6 +36,8 @@ const cipher = createCipheriv('aes-256-gcm', key, iv);
 const data = Buffer.concat([cipher.update(JSON.stringify(report), 'utf8'), cipher.final(), cipher.getAuthTag()]);
 const wrapped = publicEncrypt({ key: pub, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, key);
 
-const out = new URL(`../radar/${report.date}.enc.json`, import.meta.url);
+// El radar semanal de retail usa "tipo": "semanal" y se guarda aparte.
+const name = report.tipo === 'semanal' ? `semanal-${report.date}` : report.date;
+const out = new URL(`../radar/${name}.enc.json`, import.meta.url);
 await writeFile(out, JSON.stringify({ v: 1, key: wrapped.toString('base64'), iv: iv.toString('base64'), data: data.toString('base64') }));
-console.log(`Cifrado → radar/${report.date}.enc.json`);
+console.log(`Cifrado → radar/${name}.enc.json`);

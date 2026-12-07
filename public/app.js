@@ -1,29 +1,64 @@
 // Al día — muestra solo lo que no has visto. Sin scroll infinito, sin recomendaciones.
-const SEEN_KEY = 'aldia.seen.v1';
 const $ = (s) => document.querySelector(s);
 
+// ---------- Estado: lo visto y las recetas guardadas ----------
+// Cada cambio lleva su hora, para poder juntar sin pérdidas lo del iPhone y lo del Mac.
+//   seen[id] = cuándo se marcó como visto · unseen[id] = cuándo se deshizo
+//   saved[id] = receta guardada (con savedAt) · removed[id] = cuándo se quitó de guardadas
+const STATE_KEY = 'aldia.state.v2';
 let data = { items: [] };
-let seen = loadSeen();
 let lastDismissed = [];
+let state = loadState();
+let seen = computeSeen();
 
-function loadSeen() {
-  try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')); } catch { return new Set(); }
+function loadState() {
+  let st;
+  try { st = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch {}
+  if (!st) {
+    // Migración desde la versión anterior (solo en este dispositivo).
+    st = { seen: {}, unseen: {}, saved: {}, removed: {} };
+    const now = Date.now();
+    try { for (const id of JSON.parse(localStorage.getItem('aldia.seen.v1') || '[]')) st.seen[id] = now; } catch {}
+    try { for (const r of JSON.parse(localStorage.getItem('aldia.saved.v1') || '[]')) st.saved[r.id] = { ...r, savedAt: Date.parse(r.savedAt) || now }; } catch {}
+  }
+  for (const k of ['seen', 'unseen', 'saved', 'removed']) st[k] ||= {};
+  return st;
 }
-function saveSeen() {
-  try {
-    // Solo guarda lo que sigue existiendo en los datos, para no crecer sin límite.
+function computeSeen() {
+  return new Set(Object.keys(state.seen).filter((id) => state.seen[id] > (state.unseen[id] || 0)));
+}
+function storeState({ sync = true } = {}) {
+  // Poda: lo que ya no está en los datos no hace falta recordarlo (salvo las recetas guardadas).
+  if (data.items.length) {
     const live = new Set(data.items.map((i) => i.id));
-    seen = new Set([...seen].filter((id) => live.has(id)));
-    localStorage.setItem(SEEN_KEY, JSON.stringify([...seen]));
-  } catch {}
+    for (const k of ['seen', 'unseen']) for (const id of Object.keys(state[k])) if (!live.has(id)) delete state[k][id];
+  }
+  const old = Date.now() - 90 * 864e5;
+  for (const id of Object.keys(state.removed)) if (state.removed[id] < old) delete state.removed[id];
+  seen = computeSeen();
+  try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch {}
+  if (sync) Sync.schedule();
 }
+const saveSeen = () => storeState({ sync: false });
 function markSeen(ids, { toast = false } = {}) {
-  ids.forEach((id) => seen.add(id));
-  saveSeen();
+  const now = Date.now();
+  ids.forEach((id) => { state.seen[id] = now; });
+  storeState();
   if (toast) {
     lastDismissed = ids;
     showToast(ids.length === 1 ? 'Marcado como visto' : `${ids.length} marcados como vistos`);
   }
+}
+function mergeState(remote) {
+  if (!remote) return false;
+  let changed = false;
+  for (const k of ['seen', 'unseen', 'removed']) for (const [id, t] of Object.entries(remote[k] || {})) {
+    if (!(state[k][id] >= t)) { state[k][id] = t; changed = true; }
+  }
+  for (const [id, r] of Object.entries(remote.saved || {})) {
+    if (!(state.saved[id]?.savedAt >= r.savedAt)) { state.saved[id] = r; changed = true; }
+  }
+  return changed;
 }
 
 const esc = (s = '') => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,17 +75,19 @@ function dur(s) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
 }
 // ---------- Recetas guardadas (se quedan aunque desaparezcan del día) ----------
-const SAVED_KEY = 'aldia.saved.v1';
-function loadSaved() { try { return JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); } catch { return []; } }
-function storeSaved(list) { try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); } catch {} }
+function loadSaved() {
+  return Object.values(state.saved)
+    .filter((r) => r.savedAt > (state.removed[r.id] || 0))
+    .sort((a, b) => b.savedAt - a.savedAt);
+}
 const isSaved = (id) => loadSaved().some((r) => r.id === id);
 function toggleSaved(item) {
-  const list = loadSaved();
-  const i = list.findIndex((r) => r.id === item.id);
-  if (i >= 0) list.splice(i, 1);
-  else list.unshift({ id: item.id, type: 'recipe', title: item.title, source: item.source, image: item.image, url: item.url, body: item.body, date: item.date, savedAt: new Date().toISOString() });
-  storeSaved(list);
-  return i < 0;
+  const now = Date.now();
+  const on = isSaved(item.id);
+  if (on) state.removed[item.id] = now;
+  else state.saved[item.id] = { id: item.id, type: 'recipe', title: item.title, source: item.source, image: item.image, url: item.url, body: item.body, date: item.date, savedAt: now };
+  storeState();
+  return !on;
 }
 const savedLink = () => { const n = loadSaved().length; return n ? `<button class="saved-link" data-saved>Recetas guardadas · ${n}</button>` : ''; };
 
@@ -216,6 +253,13 @@ function render() {
     <div class="layout"><div class="main">
     <section class="radar-sec"><div class="kicker"><span>Demian Partners <em>· Radar diario</em></span></div>
       ${radarSlot(radar, dismissBtn)}
+      ${fresh.filter((i) => i.type === 'weekly').map((i) => `
+        <div class="card radar-box weekly" data-id="${esc(i.id)}">
+          <button class="open" data-open="${esc(i.id)}">
+            <span class="stamp">Radar semanal · Retail España · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
+            <span class="title">${esc(i.title)}</span><span class="more">Leer informe →</span>
+          </button>${dismissBtn(i)}
+        </div>`).join('')}
       ${auctionsBlock(fresh.filter((i) => i.type === 'auction'), dismissBtn)}
     </section>
 
@@ -378,8 +422,9 @@ function showToast(msg, undo = true) {
   toastTimer = setTimeout(() => $('#toast').classList.remove('on'), 4000);
 }
 $('#toastUndo').onclick = () => {
-  lastDismissed.forEach((id) => seen.delete(id));
-  saveSeen(); lastDismissed = [];
+  const now = Date.now();
+  lastDismissed.forEach((id) => { state.unseen[id] = now; });
+  storeState(); lastDismissed = [];
   $('#toast').classList.remove('on');
   render();
 };
@@ -412,6 +457,92 @@ function askPassword(wrong) {
   $('#passForm').onsubmit = (e) => { e.preventDefault(); setPass($('#passInput').value.trim()); load(); };
 }
 
+// ---------- Sincronización entre iPhone y Mac (gist privado de GitHub, cifrado) ----------
+// La llave para escribir en tu gist llega cifrada con tu contraseña (sync.enc.json). El estado
+// también se guarda cifrado con tu contraseña: en GitHub solo hay texto ilegible.
+const keyCache = new Map();
+async function aesKey(pass, saltB64, iter) {
+  const k = `${saltB64}:${iter}`;
+  if (!keyCache.has(k)) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    keyCache.set(k, crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(saltB64), iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']));
+  }
+  return keyCache.get(k);
+}
+const b64 = (u8) => btoa(String.fromCharCode(...u8));
+let syncSalt = null;
+async function sealState(pass) {
+  syncSalt ||= b64(crypto.getRandomValues(new Uint8Array(16)));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await aesKey(pass, syncSalt, 150000);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(state))));
+  return JSON.stringify({ v: 1, iter: 150000, salt: syncSalt, iv: b64(iv), data: b64(ct) });
+}
+async function openState(text, pass) {
+  const box = JSON.parse(text);
+  if (!box?.data) return null;
+  const key = await aesKey(pass, box.salt, box.iter);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+const Sync = {
+  token: null, gistId: null, timer: null, busy: false, FILE: 'aldia-sync.json',
+  async init(pass) {
+    if (this.token) return true;
+    try {
+      const r = await fetch(`sync.enc.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok) return false; // sincronización aún no configurada
+      this.token = (await decrypt(await r.json(), pass)).token;
+      return !!this.token;
+    } catch { return false; }
+  },
+  api(path, opts = {}) {
+    return fetch(`https://api.github.com${path}`, {
+      ...opts, cache: 'no-store',
+      headers: { Authorization: `Bearer ${this.token}`, Accept: 'application/vnd.github+json', ...(opts.headers || {}) },
+    });
+  },
+  async findGist() {
+    if (this.gistId) return this.gistId;
+    const r = await this.api('/gists?per_page=100');
+    if (!r.ok) throw new Error(`GitHub ${r.status}`);
+    const g = (await r.json()).find((x) => x.files && x.files[this.FILE]);
+    if (g) return (this.gistId = g.id);
+    const c = await this.api('/gists', { method: 'POST', body: JSON.stringify({ description: 'Al día · estado sincronizado (cifrado)', public: false, files: { [this.FILE]: { content: '{}' } } }) });
+    if (!c.ok) throw new Error(`GitHub ${c.status}`);
+    return (this.gistId = (await c.json()).id);
+  },
+  async pull(pass) {
+    const id = await this.findGist();
+    const r = await this.api(`/gists/${id}`);
+    if (!r.ok) throw new Error(`GitHub ${r.status}`);
+    const f = (await r.json()).files[this.FILE];
+    let text = f?.content || '{}';
+    if (f?.truncated && f.raw_url) text = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
+    try { return await openState(text, pass); } catch { return null; }
+  },
+  async push(pass) {
+    const id = await this.findGist();
+    const r = await this.api(`/gists/${id}`, { method: 'PATCH', body: JSON.stringify({ files: { [this.FILE]: { content: await sealState(pass) } } }) });
+    if (!r.ok) throw new Error(`GitHub ${r.status}`);
+  },
+  // Trae lo del otro dispositivo, lo junta con lo de aquí y guarda el resultado.
+  async run({ render: doRender = true } = {}) {
+    const pass = getPass();
+    if (!pass || this.busy || !(await this.init(pass))) return;
+    this.busy = true;
+    try {
+      const changed = mergeState(await this.pull(pass));
+      storeState({ sync: false });
+      await this.push(pass);
+      if (changed && doRender && !current) render();
+    } catch (e) { console.warn('Sincronización:', e.message); }
+    finally { this.busy = false; }
+  },
+  schedule() { clearTimeout(this.timer); this.timer = setTimeout(() => this.run({ render: false }), 1500); },
+};
+
 let loading = false;
 async function load() {
   if (loading) return;
@@ -430,6 +561,7 @@ async function load() {
     catch { setPass(null); return askPassword(true); }
     saveSeen();
     render();
+    Sync.run(); // en segundo plano: junta lo visto en el otro dispositivo
   } finally { loading = false; }
 }
 load();

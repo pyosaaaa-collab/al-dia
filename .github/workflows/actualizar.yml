@@ -40,6 +40,7 @@ jobs:
         env:
           AL_DIA_PASSWORD: ${{ secrets.AL_DIA_PASSWORD }}
           RADAR_PRIVATE_KEY: ${{ secrets.RADAR_PRIVATE_KEY }}
+          AL_DIA_SYNC_TOKEN: ${{ secrets.AL_DIA_SYNC_TOKEN }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

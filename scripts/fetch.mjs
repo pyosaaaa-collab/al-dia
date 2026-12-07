@@ -253,10 +253,13 @@ async function fetchRadar() {
   const { privateDecrypt, createDecipheriv, constants } = await import('node:crypto');
   const dir = new URL('radar/', ROOT);
   let files = [];
-  try { files = (await readdir(dir)).filter((f) => /^\d{4}-\d{2}-\d{2}\.enc\.json$/.test(f)); } catch { return []; }
+  try { files = (await readdir(dir)).filter((f) => /^(semanal-)?\d{4}-\d{2}-\d{2}\.enc\.json$/.test(f)); } catch { return []; }
   const out = [];
-  for (const f of files.sort().reverse().slice(0, 7)) {
-    const date = f.slice(0, 10);
+  const daily = files.filter((f) => !f.startsWith('semanal-')).sort().reverse().slice(0, 7);
+  const weekly = files.filter((f) => f.startsWith('semanal-')).sort().reverse().slice(0, 2);
+  for (const f of [...daily, ...weekly]) {
+    const isWeekly = f.startsWith('semanal-');
+    const date = f.replace('semanal-', '').slice(0, 10);
     if (now - Date.parse(`${date}T12:00:00Z`) > sources.maxAgeDays * 24 * HOUR) continue;
     try {
       const box = JSON.parse(await readFile(new URL(f, dir), 'utf8'));
@@ -265,6 +268,14 @@ async function fetchRadar() {
       const d = createDecipheriv('aes-256-gcm', key, Buffer.from(box.iv, 'base64'));
       d.setAuthTag(raw.subarray(raw.length - 16));
       const r = JSON.parse(Buffer.concat([d.update(raw.subarray(0, raw.length - 16)), d.final()]).toString('utf8'));
+      if (isWeekly) {
+        if (!r.hayNovedades) continue;
+        const fu = (r.fuentes || []).filter((x) => /^https?:\/\//.test(x.url))
+          .map((x) => `<li><a href="${x.url.replace(/"/g, '%22')}">${String(x.titulo || x.url).replace(/</g, '&lt;')}</a></li>`).join('');
+        out.push({ id: `weekly:${date}`, type: 'weekly', source: 'Radar semanal · Retail España', title: r.titular, date: `${date}T07:00:00Z`, image: null,
+          body: sanitize(r.html + (fu ? `<h3>Fuentes</h3><ul>${fu}</ul>` : ''), 'https://www.google.com/') });
+        continue;
+      }
       if (!radarStatus || date > radarStatus.date) radarStatus = { date, hayNovedades: !!r.hayNovedades };
       // Subastas activas de inmuebles en Salamanca capital (del informe más reciente).
       if (!auctionsDone && Array.isArray(r.subastas)) {
@@ -426,4 +437,14 @@ const payload = JSON.stringify({ generatedAt: new Date().toISOString(), errors, 
 await mkdir(new URL('cache/', ROOT), { recursive: true });
 await writeFile(OUT, payload);
 await writeFile(OUT_ENC, JSON.stringify(await encrypt(payload)));
+// Llave de sincronización iPhone ↔ Mac (solo permiso para gists), cifrada con la contraseña.
+const SYNC_TOKEN = (process.env.AL_DIA_SYNC_TOKEN || '').trim();
+const OUT_SYNC = new URL('public/sync.enc.json', ROOT);
+if (SYNC_TOKEN) {
+  await writeFile(OUT_SYNC, JSON.stringify(await encrypt(JSON.stringify({ token: SYNC_TOKEN }))));
+  console.log('Sincronización: llave publicada (cifrada)');
+} else {
+  const { rm } = await import('node:fs/promises');
+  await rm(OUT_SYNC, { force: true });
+}
 console.log(`\n${results.length} elementos → public/data.enc.json (cifrado)`);
