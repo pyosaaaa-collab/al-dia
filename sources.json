@@ -45,6 +45,12 @@
       "onlyUrlsMatching": "eldebate\\.com/espana/\\d{8}/",
       "maxItems": 20,
       "maxAgeHours": 36
+    },
+    {
+      "name": "EjePrime",
+      "url": "https://www.ejeprime.com/rss.xml",
+      "maxItems": 15,
+      "maxAgeHours": 36
     }
   ],
   "telegram": [

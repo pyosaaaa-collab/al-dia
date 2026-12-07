@@ -150,6 +150,12 @@ async function fetchYoutube(src) {
 }
 
 // ---------- RSS de noticias + texto completo ----------
+// Algunas webs ponen la zona como "CET"/"CEST", que JavaScript no entiende.
+function parseDate(raw) {
+  const s = (raw || '').trim().replace(/\bCEST$/, '+0200').replace(/\bCET$/, '+0100');
+  const d = new Date(s);
+  return isNaN(d) ? new Date(now).toISOString() : d.toISOString();
+}
 // Algunos titulares llegan con entidades HTML dentro del CDATA (&#039;, &quot;…).
 function decodeEntities(s) {
   return s
@@ -160,9 +166,10 @@ function decodeEntities(s) {
 async function extractArticle(url) {
   const html = await text(url);
   const { document } = parseHTML(html);
+  const ogImage = document.querySelector('meta[property="og:image"]')?.getAttribute('content') || null;
   const article = new Readability(document, { charThreshold: 300 }).parse();
   if (!article?.content) return null;
-  return sanitize(article.content, url);
+  return { body: sanitize(article.content, url), image: ogImage ? new URL(ogImage, url).href : null };
 }
 
 async function fetchRss(src) {
@@ -178,7 +185,7 @@ async function fetchRss(src) {
       return {
         link,
         title: decodeEntities((it.getElementsByTagName('title')[0]?.textContent || '').trim()),
-        date: new Date(it.getElementsByTagName('pubDate')[0]?.textContent || now).toISOString(),
+        date: parseDate(it.getElementsByTagName('pubDate')[0]?.textContent),
         image: img ? new URL(img, src.url).href : null,
       };
     })
@@ -191,12 +198,15 @@ async function fetchRss(src) {
   const out = await pool(items, 4, async (i) => {
     const id = `rss:${i.link}`;
     const prev = prevById.get(id);
-    let body = prev?.body;
+    let body = prev?.body, image = i.image || prev?.image || null;
     if (!body) {
-      try { body = await extractArticle(i.link); } catch (e) { console.warn('  artículo falló', i.link, e.message); }
+      try {
+        const got = await extractArticle(i.link);
+        if (got) { body = got.body; image = image || got.image; }
+      } catch (e) { console.warn('  artículo falló', i.link, e.message); }
     }
     if (!body) return null;
-    return { id, type: 'article', source: src.name, title: i.title, date: i.date, image: i.image, url: i.link, body };
+    return { id, type: 'article', source: src.name, title: i.title, date: i.date, image, url: i.link, body };
   });
   return out.filter(Boolean);
 }

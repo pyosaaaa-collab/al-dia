@@ -52,9 +52,21 @@ function toggleSaved(item) {
   storeSaved(list);
   return i < 0;
 }
-const savedLink = () => { const n = loadSaved().length; return n ? `<button class="glass pill saved-link" data-saved>Recetas guardadas · ${n}</button>` : ''; };
+const savedLink = () => { const n = loadSaved().length; return n ? `<button class="saved-link" data-saved>Recetas guardadas · ${n}</button>` : ''; };
 
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+// Sección de portada para cada fuente.
+const SECTION_OF = { 'El Debate': 'Política', 'EjePrime': 'Inmobiliario', 'Wall Street Wolverine': 'Actualidad' };
+const SECTION_ORDER = ['Política', 'Inmobiliario', 'Actualidad'];
+const plain = (html = '') => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+function deck(i) {
+  const t = plain(i.body);
+  const first = t.split(/(?<=[.!?])\s/)[0] || '';
+  const d = first.length > 200 ? first.slice(0, 197).trimEnd() + '…' : first;
+  return d && d !== i.title ? d : '';
+}
+const longDate = () => new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 function render() {
   const fresh = data.items.filter((i) => !seen.has(i.id));
@@ -64,57 +76,92 @@ function render() {
   const recipes = fresh.filter((i) => i.type === 'recipe');
   const app = $('#app');
   const updated = data.generatedAt ? `Actualizado ${ago(data.generatedAt)}` : '';
+  const dismissBtn = (i) => `<button class="dismiss" data-dismiss="${esc(i.id)}" aria-label="Marcar como leído">${CHECK}</button>`;
 
   if (!fresh.length) {
     app.innerHTML = `
-      <div class="center"><div class="panel glass">
-        <div class="mark">${CHECK}</div>
+      <div class="center"><div class="panel">
+        <div class="mark">— Fin de la edición —</div>
         <h2>Estás al día</h2>
         <p>No hay nada nuevo de tus fuentes.</p>
         <p>Puedes cerrar la app.</p>
-        <p style="margin-top:22px;font-size:13px">${updated}</p>
+        <p style="margin-top:18px;font-size:12px">${updated}</p>
         ${savedLink()}
       </div></div>`;
     return;
   }
 
-  const radarCard = (i) => `
-    <div class="card radar glass" data-id="${esc(i.id)}">
+  // Noticia destacada: la más reciente con foto.
+  const lead = news.find((i) => i.image);
+  const rest = news.filter((i) => i !== lead);
+  const groups = {};
+  for (const i of rest) (groups[SECTION_OF[i.source] || i.source] ||= []).push(i);
+  const order = [...SECTION_ORDER, ...Object.keys(groups).filter((k) => !SECTION_ORDER.includes(k))];
+
+  const kicker = (label, list, cls) => `<div class="kicker"><span>${label} <em>· ${list.length}</em></span><button data-all="${cls}">Marcar leído</button></div>`;
+  const row = (i, n) => `
+    <div class="card row" data-id="${esc(i.id)}">
       <button class="open" data-open="${esc(i.id)}">
-        <div class="meta"><div class="stamp">Radar de competidores · ${new Date(i.date).toLocaleDateString('es-ES')}</div><div class="title">${esc(i.title)}</div><div class="more">Leer informe</div></div>
-      </button>
-      <button class="dismiss glass" data-dismiss="${esc(i.id)}" aria-label="Marcar como visto">${CHECK}</button>
+        <span class="num">${n}</span>
+        <span><span class="src">${esc(i.source)} · ${ago(i.date)}</span><span class="title">${esc(i.title)}</span></span>
+        ${i.image ? `<span class="thumb" style="background-image:url('${esc(i.image)}')"></span>` : '<span></span>'}
+      </button>${dismissBtn(i)}
     </div>`;
-  const card = (i) => i.type === 'radar' ? radarCard(i) : i.type === 'video' ? `
-    <div class="card video glass" data-id="${esc(i.id)}">
+  const vrow = (i) => `
+    <div class="card vrow" data-id="${esc(i.id)}">
       <button class="open" data-open="${esc(i.id)}">
-        <div class="thumb" style="background-image:url('${esc(i.image)}')">${i.duration ? `<span class="dur">${dur(i.duration)}</span>` : ''}</div>
-        <div class="meta"><div class="src">${esc(i.source)} · ${ago(i.date)}</div><div class="title">${esc(i.title)}</div></div>
-      </button>
-      <button class="dismiss glass" data-dismiss="${esc(i.id)}" aria-label="Marcar como visto">${CHECK}</button>
-    </div>` : `
-    <div class="card article glass" data-id="${esc(i.id)}">
-      <button class="open" data-open="${esc(i.id)}">
-        ${i.image ? `<div class="thumb" style="background-image:url('${esc(i.image)}')"></div>` : ''}
-        <div class="meta"><div class="src">${esc(i.source)} · ${ago(i.date)}</div><div class="title">${esc(i.title)}</div></div>
-      </button>
-      <button class="dismiss glass" data-dismiss="${esc(i.id)}" aria-label="Marcar como visto">${CHECK}</button>
+        <span class="thumb" style="background-image:url('${esc(i.image)}')">${i.duration ? `<span class="dur">${dur(i.duration)}</span>` : ''}</span>
+        <span><span class="src">${esc(i.source)} · ${ago(i.date)}</span><span class="title">${esc(i.title)}</span></span>
+      </button>${dismissBtn(i)}
     </div>`;
 
-  const section = (label, list, cls) => list.length ? `
-    <section>
-      <h2><span>${label} · ${list.length}</span><button class="glass pill" data-all="${cls}">Marcar todo visto</button></h2>
-      <div class="list ${cls}">${list.map(card).join('')}</div>
-    </section>` : '';
-
+  let n = 0;
   app.innerHTML = `
-    <header class="top glass"><h1>Al día</h1><span class="count">${fresh.length} nuevo${fresh.length === 1 ? '' : 's'}</span></header>
-    <p class="updated">${updated}</p>
-    ${section('Demian Partners', radar, 'radar')}
-    ${section('Noticias', news, 'news')}
-    ${section('Vídeos', videos, 'videos')}
-    ${section('Receta del día', recipes, 'recipes')}
-    <div class="saved-wrap">${savedLink()}</div>
+    <header class="masthead">
+      <h1>Al día</h1>
+      <div class="dateline"><span>${longDate()}</span><b>${fresh.length} nuevo${fresh.length === 1 ? '' : 's'}</b></div>
+    </header>
+
+    ${radar.map((i) => `
+      <section><div class="kicker"><span>Demian Partners <em>· Radar</em></span></div>
+        <div class="card radar-box" data-id="${esc(i.id)}">
+          <button class="open" data-open="${esc(i.id)}">
+            <span class="stamp">Radar de competidores · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
+            <span class="title">${esc(i.title)}</span><span class="more">Leer informe →</span>
+          </button>${dismissBtn(i)}
+        </div></section>`).join('')}
+
+    ${lead ? `
+      <div class="card lead" data-id="${esc(lead.id)}">
+        <button class="open" data-open="${esc(lead.id)}">
+          <span class="hero-img" style="display:block;background-image:url('${esc(lead.image)}')"></span>
+          <span class="src">${esc(SECTION_OF[lead.source] || lead.source)} · ${esc(lead.source)} · ${ago(lead.date)}</span>
+          <span class="title">${esc(lead.title)}</span>
+          ${deck(lead) ? `<span class="deck">${esc(deck(lead))}</span>` : ''}
+        </button>${dismissBtn(lead)}
+      </div>` : ''}
+
+    ${order.filter((k) => groups[k]?.length).map((k, gi) => `
+      <section>${kicker(k, groups[k], 'g' + gi)}
+        <div class="list g${gi}">${groups[k].map((i) => row(i, ++n)).join('')}</div>
+      </section>`).join('')}
+
+    ${recipes.map((i) => `
+      <section><div class="kicker"><span>Receta del día</span></div>
+        <div class="card recipe-box" data-id="${esc(i.id)}">
+          <button class="open" data-open="${esc(i.id)}">
+            ${i.image ? `<span class="hero-img" style="display:block;background-image:url('${esc(i.image)}')"></span>` : ''}
+            <span class="src">${esc(i.source)} · Vegetariana</span>
+            <span class="title">${esc(i.title)}</span>
+          </button>${dismissBtn(i)}
+        </div></section>`).join('')}
+
+    ${videos.length ? `<section>${kicker('Vídeos', videos, 'videos')}<div class="list videos">${videos.map(vrow).join('')}</div></section>` : ''}
+
+    <footer class="foot">
+      <div>${updated} · Cuando se acaba, se acaba.</div>
+      ${savedLink()}
+    </footer>
     ${data.errors?.length ? `<p class="err">No se pudo actualizar: ${esc(data.errors.join(', '))}</p>` : ''}`;
 }
 
@@ -145,13 +192,13 @@ function open(item) {
   if (item.type === 'video') return openVideo(item);
   $('#readerSrc').textContent = item.source;
   $('#reader').innerHTML = `
-    <div class="paper glass">
+    <div class="paper">
       ${item.image ? `<img class="hero" src="${esc(item.image)}" alt="">` : ''}
       <div class="inner">
         <h1>${esc(item.title)}</h1>
         <div class="when">${esc(item.source)} · ${ago(item.date)}</div>
         <div class="body">${item.body || ''}</div>
-        ${item.type === 'recipe' ? `<button class="glass pill save-btn" id="saveBtn"></button>` : ''}
+        ${item.type === 'recipe' ? `<button class="save-btn" id="saveBtn"></button>` : ''}
         <button class="primary finish" id="readerDone">Leído</button>
       </div>
     </div>`;
@@ -175,11 +222,11 @@ function openSaved() {
   const list = loadSaved();
   $('#readerSrc').textContent = 'Recetas guardadas';
   $('#reader').innerHTML = `
-    <div class="paper glass"><div class="inner">
+    <div class="paper"><div class="inner">
       <h1>Recetas guardadas</h1>
       <div class="when">${list.length} receta${list.length === 1 ? '' : 's'}</div>
       ${list.length ? `<div class="list">${list.map((r) => `
-        <button class="card article glass saved-item" data-saved-id="${esc(r.id)}">
+        <button class="saved-item" data-saved-id="${esc(r.id)}">
           <span class="open">${r.image ? `<span class="thumb" style="background-image:url('${esc(r.image)}')"></span>` : ''}
           <span class="meta"><span class="src">${esc(r.source)}</span><span class="title">${esc(r.title)}</span></span></span>
         </button>`).join('')}</div>` : '<p>Aún no has guardado ninguna.</p>'}
@@ -269,11 +316,11 @@ async function decrypt(box, pass) {
 
 function askPassword(wrong) {
   $('#app').innerHTML = `
-    <div class="center"><div class="panel glass">
+    <div class="center"><div class="panel">
       <h2>Al día</h2>
       <p>Escribe tu contraseña. Solo te la pediré una vez en este dispositivo.</p>
       <form id="passForm">
-        <input class="glass" id="passInput" type="password" autocomplete="current-password" placeholder="Contraseña" required>
+        <input id="passInput" type="password" autocomplete="current-password" placeholder="Contraseña" required>
         <p class="bad">${wrong ? 'Contraseña incorrecta' : ''}</p>
         <button class="primary" type="submit">Entrar</button>
       </form>
@@ -292,7 +339,7 @@ async function load() {
     try {
       box = await (await fetch(`data.enc.json?t=${Date.now()}`, { cache: 'no-store' })).json();
     } catch {
-      $('#app').innerHTML = '<div class="center"><div class="panel glass"><h2>Sin conexión</h2><p>Vuelve a intentarlo en un rato.</p></div></div>';
+      $('#app').innerHTML = '<div class="center"><div class="panel"><h2>Sin conexión</h2><p>Vuelve a intentarlo en un rato.</p></div></div>';
       return;
     }
     try { data = await decrypt(box, pass); }
