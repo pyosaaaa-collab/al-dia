@@ -311,14 +311,17 @@ async function fetchRadar() {
 
 // ---------- Receta del día (vegetariana, una al día, sin repetir) ----------
 const SHOWN = new URL('cache/recetas-mostradas.json', ROOT);
+const MEAT = /\b(pollo|gallina|pavo|pato|cerdo|cochinillo|ternera|vaca|buey|cordero|cabrito|conejo|carne|carnes|jam[oó]n|chorizo|salchich\w*|morcilla|bacon|beicon|panceta|tocino|lomo|solomillo|costilla\w*|hamburguesa|alb[oó]ndigas|foie|pescado|pescados|at[uú]n|bonito|salm[oó]n|bacalao|merluza|lubina|dorada|rape|sardina\w*|anchoa\w*|boquer[oó]n\w*|caballa|trucha|gamba\w*|langostino\w*|mejill[oó]n\w*|almeja\w*|calamar\w*|sepia|pulpo|centollo|cangrejo|marisco\w*|surimi|caldo de pollo|caldo de carne|caldo de pescado|gelatina)\b/i;
 async function fetchRecipe() {
   const cfg = sources.recipes;
   if (!cfg) return [];
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }); // AAAA-MM-DD
   let shown = { today: null, history: [] };
   try { shown = JSON.parse(await readFile(SHOWN, 'utf8')); } catch {}
-  // Si ya elegimos la de hoy, la reutilizamos tal cual.
-  if (shown.today?.date === today && shown.today.item) return [shown.today.item];
+  const perDay = cfg.perDay || 1;
+  // Las de hoy ya elegidas se mantienen todo el día (formato antiguo: una sola en today.item).
+  let todays = shown.today?.date === today ? (shown.today.items || (shown.today.item ? [shown.today.item] : [])) : [];
+  if (todays.length >= perDay) return todays.slice(0, perDay);
 
   const pool = [];
   for (const f of cfg.feeds) {
@@ -334,31 +337,44 @@ async function fetchRecipe() {
           if (f.onlyUrlsMatching && !new RegExp(f.onlyUrlsMatching).test(link)) continue;
           // Fuera recopilatorios ("45 recetas…"): queremos una receta concreta.
           if (/^\d+\s+recetas|recopilatorio|las mejores recetas/i.test(title)) continue;
+          if (f.excludeTitle && new RegExp(f.excludeTitle, 'i').test(title)) continue;
           const img = it.getElementsByTagName('media:content')[0]?.getAttribute('url') || it.getElementsByTagName('enclosure')[0]?.getAttribute('url') || null;
-          pool.push({ link, title, image: img, source: f.name });
+          pool.push({ link, title, image: img, source: f.name, veg: !!f.vegetarianCheck });
         }
       } catch (e) { console.warn('  recetas: feed falló', f.name, page, e.message); }
     }
   }
   const seen = new Set(shown.history);
-  for (const r of pool.filter((r) => !seen.has(r.link))) {
+  // Primero las de un blog distinto al de las ya elegidas hoy, para que sean variadas.
+  const usedSources = () => new Set(todays.map((t) => t.source));
+  const candidates = pool.filter((r) => !seen.has(r.link));
+  candidates.sort((a, b) => usedSources().has(a.source) - usedSources().has(b.source));
+  for (const r of candidates) {
+    if (todays.length >= perDay) break;
+    if (todays.some((t) => t.url === r.link)) continue;
+
     try {
       const html = await text(r.link);
       const { document } = parseHTML(html);
       const image = r.image || document.querySelector('meta[property="og:image"]')?.getAttribute('content') || null;
       const article = new Readability(document, { charThreshold: 300 }).parse();
       if (!article?.content) continue;
+      // Solo recetas de verdad (con ingredientes), no artículos sueltos.
+      if (!/ingredientes/i.test(article.textContent || '')) { shown.history = [...shown.history, r.link]; seen.add(r.link); continue; }
+      // Webs de recetas generales: fuera todo lo que lleve carne o pescado.
+      if (r.veg && MEAT.test(`${r.title} ${article.textContent || ''}`)) { shown.history = [...shown.history, r.link]; seen.add(r.link); continue; }
       const item = {
         id: `recipe:${r.link}`, type: 'recipe', source: r.source, title: r.title,
         date: new Date().toISOString(), image, url: r.link, body: sanitize(article.content, r.link),
       };
-      shown = { today: { date: today, item }, history: [...shown.history, r.link].slice(-500) };
+      todays = [...todays, item];
+      seen.add(r.link);
+      shown = { today: { date: today, items: todays }, history: [...shown.history, r.link].slice(-500) };
       await mkdir(new URL('cache/', ROOT), { recursive: true });
       await writeFile(SHOWN, JSON.stringify(shown));
-      return [item];
     } catch (e) { console.warn('  receta falló', r.link, e.message); }
   }
-  return [];
+  return todays;
 }
 
 // ---------- Mercados: S&P 500, oro y bitcoin (último año) ----------

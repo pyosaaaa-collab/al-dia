@@ -81,7 +81,7 @@
     }
   ],
   "recipes": {
-    "perDay": 1,
+    "perDay": 2,
     "feeds": [
       {
         "name": "Directo al Paladar",
@@ -89,9 +89,17 @@
         "onlyUrlsMatching": "directoalpaladar\\.com/recetas-vegetarianas/"
       },
       {
-        "name": "Danza de Fogones",
-        "url": "https://danzadefogones.com/feed/",
-        "pages": 4
+        "name": "Recetas de Rechupete",
+        "url": "https://www.recetasderechupete.com/feed/",
+        "vegetarianCheck": true,
+        "excludeTitle": "men[uú] semanal|^(¿|c[oó]mo |qu[eé] |por qu[eé]|trucos|claves|los mejores|las mejores|d[oó]nde )"
+      },
+      {
+        "name": "Bonviveur",
+        "url": "https://www.bonviveur.es/rss",
+        "onlyUrlsMatching": "bonviveur\\.es/recetas/",
+        "vegetarianCheck": true,
+        "excludeTitle": "^(¿|c[oó]mo |qu[eé] |por qu[eé]|trucos|claves|los mejores|las mejores|d[oó]nde )"
       }
     ]
   }
