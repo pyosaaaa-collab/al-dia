@@ -45,7 +45,7 @@ async function get(url, opts = {}) {
       const res = await fetch(url, {
         ...opts,
         headers: { 'User-Agent': UA, 'Accept-Language': 'es-ES,es;q=0.9', ...(opts.headers || {}) },
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(opts.timeout || 25000),
       });
       return res;
     } catch (e) {
@@ -358,9 +358,13 @@ async function fetchMarkets() {
       const r = j.chart.result[0];
       return r.timestamp.map((t, i) => ({ d: dayOf(t * 1000), v: r.indicators.quote[0].close[i] })).filter((p) => p.v != null);
     }),
+    () => series('https://query2.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=1mo&interval=1d', (j) => {
+      const r = j.chart.result[0];
+      return r.timestamp.map((t, i) => ({ d: dayOf(t * 1000), v: r.indicators.quote[0].close[i] })).filter((p) => p.v != null);
+    }),
     async () => {
       const from = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10);
-      const csv = await text(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500&cosd=${from}`);
+      const csv = await text(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500&cosd=${from}`, { timeout: 90000 });
       return csv.trim().split('\n').slice(1).map((l) => l.split(',')).map(([d, v]) => ({ d, v: Number(v) })).filter((p) => p.v);
     },
   ]);
