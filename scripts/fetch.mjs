@@ -272,12 +272,65 @@ async function fetchRadar() {
   return out;
 }
 
+// ---------- Receta del día (vegetariana, una al día, sin repetir) ----------
+const SHOWN = new URL('cache/recetas-mostradas.json', ROOT);
+async function fetchRecipe() {
+  const cfg = sources.recipes;
+  if (!cfg) return [];
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }); // AAAA-MM-DD
+  let shown = { today: null, history: [] };
+  try { shown = JSON.parse(await readFile(SHOWN, 'utf8')); } catch {}
+  // Si ya elegimos la de hoy, la reutilizamos tal cual.
+  if (shown.today?.date === today && shown.today.item) return [shown.today.item];
+
+  const pool = [];
+  for (const f of cfg.feeds) {
+    for (let page = 1; page <= (f.pages || 1); page++) {
+      try {
+        const url = page === 1 ? f.url : `${f.url}${f.url.includes('?') ? '&' : '?'}paged=${page}`;
+        const xml = (await text(url)).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, c) => c.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+        const doc = new DOMParser().parseFromString(xml, 'text/xml');
+        for (const it of doc.getElementsByTagName('item')) {
+          const link = (it.getElementsByTagName('link')[0]?.textContent || '').trim();
+          const title = decodeEntities((it.getElementsByTagName('title')[0]?.textContent || '').trim());
+          if (!link || !title) continue;
+          if (f.onlyUrlsMatching && !new RegExp(f.onlyUrlsMatching).test(link)) continue;
+          // Fuera recopilatorios ("45 recetas…"): queremos una receta concreta.
+          if (/^\d+\s+recetas|recopilatorio|las mejores recetas/i.test(title)) continue;
+          const img = it.getElementsByTagName('media:content')[0]?.getAttribute('url') || it.getElementsByTagName('enclosure')[0]?.getAttribute('url') || null;
+          pool.push({ link, title, image: img, source: f.name });
+        }
+      } catch (e) { console.warn('  recetas: feed falló', f.name, page, e.message); }
+    }
+  }
+  const seen = new Set(shown.history);
+  for (const r of pool.filter((r) => !seen.has(r.link))) {
+    try {
+      const html = await text(r.link);
+      const { document } = parseHTML(html);
+      const image = r.image || document.querySelector('meta[property="og:image"]')?.getAttribute('content') || null;
+      const article = new Readability(document, { charThreshold: 300 }).parse();
+      if (!article?.content) continue;
+      const item = {
+        id: `recipe:${r.link}`, type: 'recipe', source: r.source, title: r.title,
+        date: new Date().toISOString(), image, url: r.link, body: sanitize(article.content, r.link),
+      };
+      shown = { today: { date: today, item }, history: [...shown.history, r.link].slice(-500) };
+      await mkdir(new URL('cache/', ROOT), { recursive: true });
+      await writeFile(SHOWN, JSON.stringify(shown));
+      return [item];
+    } catch (e) { console.warn('  receta falló', r.link, e.message); }
+  }
+  return [];
+}
+
 // ---------- Main ----------
 const jobs = [
   ...sources.youtube.map((s) => ['YouTube', s, fetchYoutube]),
   ...sources.rss.map((s) => ['RSS', s, fetchRss]),
   ...sources.telegram.map((s) => ['Telegram', s, fetchTelegram]),
   ['Radar', { name: 'Radar de competidores' }, fetchRadar],
+  ['Receta', { name: 'Receta del día' }, fetchRecipe],
 ];
 const results = [];
 const errors = [];

@@ -1,15 +1,42 @@
 {
   "maxAgeDays": 7,
   "youtube": [
-    { "name": "Benjamín Cordero", "channelId": "UCpq8lHHliCS3oBt-gfL0bKQ" },
-    { "name": "spicy4tuna", "channelId": "UCUWDBUEo1YFTzZnBV1aFDBw" },
-    { "name": "Vaquero Podcast", "channelId": "UC8OuBSqzp2ah49nPixJYGcA" },
-    { "name": "Búscate la vida", "channelId": "UC3vyBGCVQoTzt7W9vaaSU6A" },
-    { "name": "Inteligencia Artificial", "channelId": "UCl5-lvQyfILb-l2abPk4Ntg" },
-    { "name": "El Sentido de la Birra", "channelId": "UCRciVcT7snfYNFmDjOGmnkQ" },
-    { "name": "Euge Oller", "channelId": "UCwYlw2jpIeEC7l9bH9BQMZQ" },
-    { "name": "David Jiménez", "channelId": "UCrR2eC_v_tH10E3loT772bw" },
-    { "name": "El Disidente", "channelId": "UCMvrmhfEVZB3jhB4oEO2N4g" }
+    {
+      "name": "Benjamín Cordero",
+      "channelId": "UCpq8lHHliCS3oBt-gfL0bKQ"
+    },
+    {
+      "name": "spicy4tuna",
+      "channelId": "UCUWDBUEo1YFTzZnBV1aFDBw"
+    },
+    {
+      "name": "Vaquero Podcast",
+      "channelId": "UC8OuBSqzp2ah49nPixJYGcA"
+    },
+    {
+      "name": "Búscate la vida",
+      "channelId": "UC3vyBGCVQoTzt7W9vaaSU6A"
+    },
+    {
+      "name": "Inteligencia Artificial",
+      "channelId": "UCl5-lvQyfILb-l2abPk4Ntg"
+    },
+    {
+      "name": "El Sentido de la Birra",
+      "channelId": "UCRciVcT7snfYNFmDjOGmnkQ"
+    },
+    {
+      "name": "Euge Oller",
+      "channelId": "UCwYlw2jpIeEC7l9bH9BQMZQ"
+    },
+    {
+      "name": "David Jiménez",
+      "channelId": "UCrR2eC_v_tH10E3loT772bw"
+    },
+    {
+      "name": "El Disidente",
+      "channelId": "UCMvrmhfEVZB3jhB4oEO2N4g"
+    }
   ],
   "rss": [
     {
@@ -21,6 +48,25 @@
     }
   ],
   "telegram": [
-    { "name": "Wall Street Wolverine", "channel": "wallstwolverine", "maxAgeHours": 48 }
-  ]
+    {
+      "name": "Wall Street Wolverine",
+      "channel": "wallstwolverine",
+      "maxAgeHours": 48
+    }
+  ],
+  "recipes": {
+    "perDay": 1,
+    "feeds": [
+      {
+        "name": "Directo al Paladar",
+        "url": "https://www.directoalpaladar.com/categoria/recetas-vegetarianas/rss2.xml",
+        "onlyUrlsMatching": "directoalpaladar\\.com/recetas-vegetarianas/"
+      },
+      {
+        "name": "Danza de Fogones",
+        "url": "https://danzadefogones.com/feed/",
+        "pages": 4
+      }
+    ]
+  }
 }

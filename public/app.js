@@ -39,6 +39,21 @@ function dur(s) {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
 }
+// ---------- Recetas guardadas (se quedan aunque desaparezcan del día) ----------
+const SAVED_KEY = 'aldia.saved.v1';
+function loadSaved() { try { return JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); } catch { return []; } }
+function storeSaved(list) { try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); } catch {} }
+const isSaved = (id) => loadSaved().some((r) => r.id === id);
+function toggleSaved(item) {
+  const list = loadSaved();
+  const i = list.findIndex((r) => r.id === item.id);
+  if (i >= 0) list.splice(i, 1);
+  else list.unshift({ id: item.id, type: 'recipe', title: item.title, source: item.source, image: item.image, url: item.url, body: item.body, date: item.date, savedAt: new Date().toISOString() });
+  storeSaved(list);
+  return i < 0;
+}
+const savedLink = () => { const n = loadSaved().length; return n ? `<button class="glass pill saved-link" data-saved>Recetas guardadas · ${n}</button>` : ''; };
+
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 function render() {
@@ -46,6 +61,7 @@ function render() {
   const radar = fresh.filter((i) => i.type === 'radar');
   const news = fresh.filter((i) => i.type === 'article' || i.type === 'post');
   const videos = fresh.filter((i) => i.type === 'video');
+  const recipes = fresh.filter((i) => i.type === 'recipe');
   const app = $('#app');
   const updated = data.generatedAt ? `Actualizado ${ago(data.generatedAt)}` : '';
 
@@ -57,6 +73,7 @@ function render() {
         <p>No hay nada nuevo de tus fuentes.</p>
         <p>Puedes cerrar la app.</p>
         <p style="margin-top:22px;font-size:13px">${updated}</p>
+        ${savedLink()}
       </div></div>`;
     return;
   }
@@ -96,6 +113,8 @@ function render() {
     ${section('Demian Partners', radar, 'radar')}
     ${section('Noticias', news, 'news')}
     ${section('Vídeos', videos, 'videos')}
+    ${section('Receta del día', recipes, 'recipes')}
+    <div class="saved-wrap">${savedLink()}</div>
     ${data.errors?.length ? `<p class="err">No se pudo actualizar: ${esc(data.errors.join(', '))}</p>` : ''}`;
 }
 
@@ -113,6 +132,7 @@ $('#app').addEventListener('click', (e) => {
     const ids = [...document.querySelectorAll(`.list.${all.dataset.all} .card`)].map((c) => c.dataset.id);
     markSeen(ids, { toast: true }); removeCards(ids); return;
   }
+  if (e.target.closest('[data-saved]')) return openSaved();
   const o = e.target.closest('[data-open]');
   if (o) open(data.items.find((i) => i.id === o.dataset.open));
 });
@@ -131,6 +151,7 @@ function open(item) {
         <h1>${esc(item.title)}</h1>
         <div class="when">${esc(item.source)} · ${ago(item.date)}</div>
         <div class="body">${item.body || ''}</div>
+        ${item.type === 'recipe' ? `<button class="glass pill save-btn" id="saveBtn"></button>` : ''}
         <button class="primary finish" id="readerDone">Leído</button>
       </div>
     </div>`;
@@ -139,7 +160,36 @@ function open(item) {
   $('#readerScroll').scrollTop = 0;
   $('#readerSheet').classList.add('on');
   $('#readerDone').onclick = closeSheets;
-  history.pushState({ sheet: 1 }, '');
+  const sb = $('#saveBtn');
+  if (sb) {
+    const paint = () => { const on = isSaved(item.id); sb.textContent = on ? '✓ Guardada · quitar' : 'Guardar receta'; sb.classList.toggle('on', on); };
+    paint();
+    sb.onclick = () => { const added = toggleSaved(item); paint(); showToast(added ? 'Receta guardada' : 'Quitada de guardadas', false); };
+  }
+  if (!history.state?.sheet) history.pushState({ sheet: 1 }, '');
+}
+
+// Lista de recetas guardadas (en el mismo lector)
+function openSaved() {
+  current = null;
+  const list = loadSaved();
+  $('#readerSrc').textContent = 'Recetas guardadas';
+  $('#reader').innerHTML = `
+    <div class="paper glass"><div class="inner">
+      <h1>Recetas guardadas</h1>
+      <div class="when">${list.length} receta${list.length === 1 ? '' : 's'}</div>
+      ${list.length ? `<div class="list">${list.map((r) => `
+        <button class="card article glass saved-item" data-saved-id="${esc(r.id)}">
+          <span class="open">${r.image ? `<span class="thumb" style="background-image:url('${esc(r.image)}')"></span>` : ''}
+          <span class="meta"><span class="src">${esc(r.source)}</span><span class="title">${esc(r.title)}</span></span></span>
+        </button>`).join('')}</div>` : '<p>Aún no has guardado ninguna.</p>'}
+    </div></div>`;
+  $('#reader').querySelectorAll('[data-saved-id]').forEach((b) => {
+    b.onclick = () => open(loadSaved().find((r) => r.id === b.dataset.savedId));
+  });
+  $('#readerScroll').scrollTop = 0;
+  $('#readerSheet').classList.add('on');
+  if (!history.state?.sheet) history.pushState({ sheet: 1 }, '');
 }
 
 // ---------- Reproductor (sin recomendaciones: se cierra al terminar) ----------
@@ -178,7 +228,8 @@ function closeSheets(fromPop) {
   $('#readerSheet').classList.remove('on');
   $('#videoSheet').classList.remove('on');
   try { player?.stopVideo(); } catch {}
-  if (current) { markSeen([current.id]); current = null; render(); }
+  if (current) { markSeen([current.id]); current = null; }
+  render();
   if (wasOpen && fromPop !== true && history.state?.sheet) history.back();
 }
 $('#readerClose').onclick = closeSheets;
@@ -188,8 +239,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet
 
 // ---------- Aviso con "Deshacer" ----------
 let toastTimer;
-function showToast(msg) {
+function showToast(msg, undo = true) {
   $('#toastText').textContent = msg;
+  $('#toastUndo').style.display = undo ? '' : 'none';
   $('#toast').classList.add('on');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('#toast').classList.remove('on'), 4000);
