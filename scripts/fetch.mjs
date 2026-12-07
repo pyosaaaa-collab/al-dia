@@ -245,6 +245,7 @@ async function fetchTelegram(src) {
 
 // ---------- Radar diario de competidores (informes cifrados que sube la tarea en la nube) ----------
 let radarStatus = null; // { date, hayNovedades } del último informe recibido
+let auctionsDone = false; // las subastas salen solo del informe más reciente
 async function fetchRadar() {
   const pem = process.env.RADAR_PRIVATE_KEY;
   if (!pem) return [];
@@ -265,6 +266,19 @@ async function fetchRadar() {
       d.setAuthTag(raw.subarray(raw.length - 16));
       const r = JSON.parse(Buffer.concat([d.update(raw.subarray(0, raw.length - 16)), d.final()]).toString('utf8'));
       if (!radarStatus || date > radarStatus.date) radarStatus = { date, hayNovedades: !!r.hayNovedades };
+      // Subastas activas de inmuebles en Salamanca capital (del informe más reciente).
+      if (!auctionsDone && Array.isArray(r.subastas)) {
+        auctionsDone = true;
+        const txt = (x) => String(x ?? '').replace(/[<>]/g, '').trim();
+        for (const a of r.subastas) {
+          if (!/^https?:\/\//.test(a.url || '')) continue;
+          out.push({
+            id: `auction:${a.url}`, type: 'auction', source: txt(a.organismo) || 'Subasta',
+            title: txt(a.titulo), date: `${date}T07:00:00Z`, url: a.url,
+            kind: txt(a.tipo), address: txt(a.direccion), value: txt(a.valor), ends: txt(a.fin),
+          });
+        }
+      }
       if (!r.hayNovedades) continue; // Solo se enseña si hay algo que enseñar.
       const fuentes = (r.fuentes || []).filter((x) => /^https?:\/\//.test(x.url))
         .map((x) => `<li><a href="${x.url.replace(/"/g, '%22')}">${String(x.titulo || x.url).replace(/</g, '&lt;')}</a></li>`).join('');

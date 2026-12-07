@@ -126,6 +126,30 @@ function radarSlot(radar, dismissBtn) {
   return `<div class="radar-box idle"><span class="stamp">Radar de competidores</span><span class="title">${msg}</span></div>`;
 }
 
+// ---------- Subastas de inmuebles en Salamanca capital ----------
+// Las revisa cada mañana la tarea del radar en webs que lo permiten (Hacienda, Seguridad Social,
+// Ayuntamiento, Escrapalia). El portal del BOE no deja revisarlo de forma automática: botón directo.
+const BOE_SALAMANCA = 'https://subastas.boe.es/subastas_ava.php?campo%5B2%5D=SUBASTA.ESTADO.CODIGO&dato%5B2%5D=EJ&campo%5B3%5D=BIEN.TIPO&dato%5B3%5D=I&campo%5B7%5D=BIEN.LOCALIDAD&dato%5B7%5D=Salamanca&campo%5B8%5D=BIEN.COD_PROVINCIA&dato%5B8%5D=37&page_hits=50&accion=Buscar';
+function auctionsBlock(list, dismissBtn) {
+  const endTxt = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) ? `Termina el ${new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : '';
+  const rows = list.map((a) => `
+    <div class="card auction" data-id="${esc(a.id)}">
+      <a class="open" href="${esc(a.url)}" target="_blank" rel="noopener" data-auction="${esc(a.id)}">
+        <span class="src">${esc([a.kind, a.source].filter(Boolean).join(' · '))}</span>
+        <span class="title">${esc(a.title)}</span>
+        <span class="auc-meta">${esc([a.address, a.value, endTxt(a.ends)].filter(Boolean).join(' · '))} ↗</span>
+      </a>${dismissBtn(a)}
+    </div>`).join('');
+  const st = data.radarStatus;
+  const empty = st ? '<p class="auc-empty">Hoy no hay subastas activas de inmuebles en Salamanca en las webs revisadas.</p>'
+                   : '<p class="auc-empty">La primera revisión llegará mañana con el radar.</p>';
+  return `
+    <div class="auctions">
+      <div class="auc-head"><span>Subastas · Salamanca capital</span><a href="${BOE_SALAMANCA}" target="_blank" rel="noopener">Buscar en el BOE ↗</a></div>
+      ${rows || empty}
+    </div>`;
+}
+
 const longDate = () => new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 function render() {
@@ -192,6 +216,7 @@ function render() {
     <div class="layout"><div class="main">
     <section class="radar-sec"><div class="kicker"><span>Demian Partners <em>· Radar diario</em></span></div>
       ${radarSlot(radar, dismissBtn)}
+      ${auctionsBlock(fresh.filter((i) => i.type === 'auction'), dismissBtn)}
     </section>
 
     <div class="news-cols">
@@ -236,6 +261,8 @@ $('#app').addEventListener('click', (e) => {
     const ids = [...document.querySelectorAll(`.list.${all.dataset.all} .card`)].map((c) => c.dataset.id);
     markSeen(ids, { toast: true }); removeCards(ids); return;
   }
+  const au = e.target.closest('[data-auction]');
+  if (au) { markSeen([au.dataset.auction]); setTimeout(render, 400); return; }
   if (e.target.closest('[data-saved]')) return openSaved();
   const o = e.target.closest('[data-open]');
   if (o) open(data.items.find((i) => i.id === o.dataset.open));

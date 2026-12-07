@@ -10,7 +10,11 @@
 //   "hayNovedades": true,               // false si no hay nada relevante: la app no lo enseñará
 //   "titular": "Una frase con lo más importante del día",
 //   "html": "<h2>…</h2><p>…</p>…",      // cuerpo: solo h2, h3, p, ul, ol, li, strong, em, a, blockquote
-//   "fuentes": [{ "titulo": "…", "url": "https://…" }]
+//   "fuentes": [{ "titulo": "…", "url": "https://…" }],
+//   "subastas": [{                      // subastas ACTIVAS de inmuebles en Salamanca capital (puede ir vacío)
+//     "titulo": "Local comercial de 420 m² en C/ …", "tipo": "local|vivienda|garaje|nave|solar|otro",
+//     "direccion": "…", "valor": "Tipo de subasta: 180.000 €", "fin": "AAAA-MM-DD",
+//     "organismo": "Hacienda · DEH Salamanca", "url": "https://…" }]
 // }
 // Escribe radar/AAAA-MM-DD.enc.json
 import { readFile, writeFile } from 'node:fs/promises';
