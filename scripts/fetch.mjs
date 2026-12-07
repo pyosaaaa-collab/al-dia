@@ -245,6 +245,7 @@ async function fetchTelegram(src) {
 
 // ---------- Radar diario de competidores (informes cifrados que sube la tarea en la nube) ----------
 let radarStatus = null; // { date, hayNovedades } del último informe recibido
+let aiStatus = null, weeklyStatus = null; // lo mismo para el radar de IA y el semanal
 let auctionsDone = false; // las subastas salen solo del informe más reciente
 async function fetchRadar() {
   const pem = process.env.RADAR_PRIVATE_KEY;
@@ -271,6 +272,9 @@ async function fetchRadar() {
       d.setAuthTag(raw.subarray(raw.length - 16));
       const r = JSON.parse(Buffer.concat([d.update(raw.subarray(0, raw.length - 16)), d.final()]).toString('utf8'));
       if (isWeekly || isAI) {
+        const st = { date, hayNovedades: !!r.hayNovedades };
+        if (isAI && (!aiStatus || date > aiStatus.date)) aiStatus = st;
+        if (isWeekly && (!weeklyStatus || date > weeklyStatus.date)) weeklyStatus = st;
         if (!r.hayNovedades) continue;
         const fu = (r.fuentes || []).filter((x) => /^https?:\/\//.test(x.url))
           .map((x) => `<li><a href="${x.url.replace(/"/g, '%22')}">${String(x.titulo || x.url).replace(/</g, '&lt;')}</a></li>`).join('');
@@ -451,7 +455,8 @@ for (const [kind, src, fn] of jobs) {
 results.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
 const markets = await fetchMarkets();
 console.log(`Mercados ${markets.map((m) => m.name).join(', ')}`);
-const payload = JSON.stringify({ generatedAt: new Date().toISOString(), errors, items: results, markets, radarStatus: radarStatus || previous.radarStatus || null });
+const payload = JSON.stringify({ generatedAt: new Date().toISOString(), errors, items: results, markets, radarStatus: radarStatus || previous.radarStatus || null,
+  aiStatus: aiStatus || previous.aiStatus || null, weeklyStatus: weeklyStatus || previous.weeklyStatus || null });
 await mkdir(new URL('cache/', ROOT), { recursive: true });
 await writeFile(OUT, payload);
 await writeFile(OUT_ENC, JSON.stringify(await encrypt(payload)));

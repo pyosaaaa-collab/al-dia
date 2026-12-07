@@ -169,6 +169,24 @@ function marketsStrip() {
   }).join('')}</div>`;
 }
 
+// Hueco fijo para un radar sin informe pendiente: dice en qué punto está.
+function idleSlot({ label, st, kind }) {
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  let msg;
+  if (kind === 'semanal') {
+    const sinceDays = st ? Math.round((Date.parse(today) - Date.parse(st.date)) / 864e5) : null;
+    if (st && sinceDays < 7) msg = st.hayNovedades ? 'Ya has leído el informe de esta semana. El próximo llega el miércoles sobre las 7:00.' : 'Esta semana no hubo novedades relevantes. El próximo llega el miércoles sobre las 7:00.';
+    else msg = 'Llega cada miércoles sobre las 7:00.';
+  } else {
+    const hour = Number(new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', hour12: false }));
+    if (st?.date === today) msg = st.hayNovedades ? 'Ya has leído el informe de hoy.' : 'Hoy no hay novedades relevantes.';
+    else if (!st) msg = 'El primer informe llegará mañana sobre las 7:00.';
+    else if (hour < 8) msg = 'El informe de hoy llega sobre las 7:00.';
+    else msg = `Aún no ha llegado el informe de hoy. El último fue del ${new Date(st.date).toLocaleDateString('es-ES')}.`;
+  }
+  return `<div class="radar-box idle"><span class="stamp">${label}</span><span class="title">${msg}</span></div>`;
+}
+
 // ---------- Hueco fijo del radar: siempre visible, con su estado ----------
 function radarSlot(radar, dismissBtn) {
   if (radar.length) return radar.map((i) => `
@@ -285,18 +303,19 @@ function render() {
             <span class="stamp">Radar semanal · Retail España · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
             <span class="title">${esc(i.title)}</span><span class="more">Leer informe →</span>
           </button>${dismissBtn(i)}
-        </div>`).join('')}
+        </div>`).join('') || idleSlot({ label: 'Radar semanal · Retail España', st: data.weeklyStatus, kind: 'semanal' }).replace('radar-box idle', 'radar-box idle weekly')}
       ${auctionsBlock(fresh.filter((i) => i.type === 'auction'), dismissBtn)}
     </section>
 
-    ${fresh.filter((i) => i.type === 'ai').map((i) => `
-      <section class="ai-sec"><div class="kicker"><span>IA y emprendimiento <em>· Radar diario</em></span></div>
+    <section class="ai-sec"><div class="kicker"><span>IA y emprendimiento <em>· Radar diario</em></span></div>
+      ${fresh.filter((i) => i.type === 'ai').map((i) => `
         <div class="card radar-box ai" data-id="${esc(i.id)}">
           <button class="open" data-open="${esc(i.id)}">
             <span class="stamp">Radar IA y emprendimiento · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
             <span class="title">${esc(i.title)}</span><span class="more">Leer informe →</span>
           </button>${dismissBtn(i)}
-        </div></section>`).join('')}
+        </div>`).join('') || idleSlot({ label: 'Radar IA y emprendimiento', st: data.aiStatus, kind: 'diario' })}
+    </section>
 
     <div class="news-cols">
     ${order.filter((k) => groups[k]?.length).map((k, gi) => `
