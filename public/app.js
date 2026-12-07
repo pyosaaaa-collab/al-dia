@@ -325,7 +325,7 @@ function askPassword(wrong) {
         <button class="primary" type="submit">Entrar</button>
       </form>
     </div></div>`;
-  $('#passForm').onsubmit = (e) => { e.preventDefault(); setPass($('#passInput').value); load(); };
+  $('#passForm').onsubmit = (e) => { e.preventDefault(); setPass($('#passInput').value.trim()); load(); };
 }
 
 let loading = false;

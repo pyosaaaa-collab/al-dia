@@ -9,7 +9,7 @@ const ROOT = new URL('..', import.meta.url);
 // Copia legible solo para este proceso (no se publica). Lo publicado va cifrado.
 const OUT = new URL('cache/data.json', ROOT);
 const OUT_ENC = new URL('public/data.enc.json', ROOT);
-const PASSWORD = process.env.AL_DIA_PASSWORD;
+const PASSWORD = (process.env.AL_DIA_PASSWORD || '').trim();
 if (!PASSWORD) {
   console.error('Falta la variable AL_DIA_PASSWORD (la contraseña con la que se cifra el contenido).');
   process.exit(1);
