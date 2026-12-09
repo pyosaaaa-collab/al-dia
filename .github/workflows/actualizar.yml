@@ -42,6 +42,13 @@ jobs:
           AL_DIA_PASSWORD: ${{ secrets.AL_DIA_PASSWORD }}
           RADAR_PRIVATE_KEY: ${{ secrets.RADAR_PRIVATE_KEY }}
           AL_DIA_SYNC_TOKEN: ${{ secrets.AL_DIA_SYNC_TOKEN }}
+      - name: Sellar la versión (evita mezclar página nueva con código viejo)
+        run: |
+          # Cambia solo cuando cambia el código de la app, no en cada actualización de contenido.
+          V=$(cat public/index.html public/app.js public/sw.js public/manifest.webmanifest | sha1sum | cut -c1-10)
+          sed -i "s/app\.js?v=[A-Za-z0-9-]*/app.js?v=$V/" public/index.html
+          sed -i "s/const CACHE = 'aldia-[^']*'/const CACHE = 'aldia-$V'/" public/sw.js
+          grep -o "app.js?v=[^\"]*" public/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

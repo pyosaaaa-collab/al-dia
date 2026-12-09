@@ -275,10 +275,9 @@ async function fetchRadar() {
         const st = { date, hayNovedades: !!r.hayNovedades };
         if (isAI && (!aiStatus || date > aiStatus.date)) aiStatus = st;
         if (isWeekly && (!weeklyStatus || date > weeklyStatus.date)) weeklyStatus = st;
-        if (!r.hayNovedades) continue;
         const fu = (r.fuentes || []).filter((x) => /^https?:\/\//.test(x.url))
           .map((x) => `<li><a href="${x.url.replace(/"/g, '%22')}">${String(x.titulo || x.url).replace(/</g, '&lt;')}</a></li>`).join('');
-        out.push({ id: `${isAI ? 'ai' : 'weekly'}:${date}`, type: isAI ? 'ai' : 'weekly', source: isAI ? 'Radar IA y emprendimiento' : 'Radar semanal · Retail España', title: r.titular, date: `${date}T07:00:00Z`, image: null,
+        out.push({ quiet: !r.hayNovedades, id: `${isAI ? 'ai' : 'weekly'}:${date}`, type: isAI ? 'ai' : 'weekly', source: isAI ? 'Radar IA y emprendimiento' : 'Radar semanal · Retail España', title: r.titular, date: `${date}T07:00:00Z`, image: null,
           body: sanitize(r.html + (fu ? `<h3>Fuentes</h3><ul>${fu}</ul>` : ''), 'https://www.google.com/') });
         continue;
       }
@@ -296,12 +295,12 @@ async function fetchRadar() {
           });
         }
       }
-      if (!r.hayNovedades) continue; // Solo se enseña si hay algo que enseñar.
       const fuentes = (r.fuentes || []).filter((x) => /^https?:\/\//.test(x.url))
         .map((x) => `<li><a href="${x.url.replace(/"/g, '%22')}">${String(x.titulo || x.url).replace(/</g, '&lt;')}</a></li>`).join('');
       out.push({
         id: `radar:${date}`,
         type: 'radar',
+        quiet: !r.hayNovedades,
         source: 'Radar de competidores',
         title: r.titular,
         date: `${date}T07:00:00Z`,

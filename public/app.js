@@ -190,10 +190,10 @@ function idleSlot({ label, st, kind }) {
 // ---------- Hueco fijo del radar: siempre visible, con su estado ----------
 function radarSlot(radar, dismissBtn) {
   if (radar.length) return radar.map((i) => `
-    <div class="card radar-box" data-id="${esc(i.id)}">
+    <div class="card radar-box${i.quiet ? ' idle' : ''}" data-id="${esc(i.id)}">
       <button class="open" data-open="${esc(i.id)}">
         <span class="stamp">Radar de competidores · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
-        <span class="title">${esc(i.title)}</span><span class="more">Leer informe →</span>
+        <span class="title">${esc(i.title)}</span><span class="more">${i.quiet ? 'Ver informe →' : 'Leer informe →'}</span>
       </button>${dismissBtn(i)}
     </div>`).join('');
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
@@ -246,7 +246,10 @@ function render() {
   for (const k of Object.keys(groups)) groups[k] = groups[k].filter((i) => !seen.has(i.id) || passive.has(i.id));
   const shownNews = new Set(Object.values(groups).flat().map((i) => i.id));
   const fresh = data.items.filter((i) => (!seen.has(i.id) || passive.has(i.id)) && (i.type === 'article' || i.type === 'post' ? shownNews.has(i.id) : true));
-  const radar = fresh.filter((i) => i.type === 'radar');
+  // Informes "sin novedades": se pueden leer, pero no cuentan como nuevos ni se enseñan si son de otro día.
+  const todayISO = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  const visibleReport = (i) => !i.quiet || i.date.slice(0, 10) === todayISO;
+  const radar = fresh.filter((i) => i.type === 'radar' && visibleReport(i));
   const videos = fresh.filter((i) => i.type === 'video');
   const recipes = fresh.filter((i) => i.type === 'recipe');
   const app = $('#app');
@@ -290,7 +293,7 @@ function render() {
   app.innerHTML = `
     <header class="masthead">
       <h1>Al día</h1>
-      <div class="dateline"><span>${longDate()}</span><b>${fresh.length} nuevo${fresh.length === 1 ? '' : 's'}</b></div>
+      <div class="dateline"><span>${longDate()}</span><b>${fresh.filter((i) => !i.quiet).length} nuevo${fresh.filter((i) => !i.quiet).length === 1 ? '' : 's'}</b></div>
     </header>
     ${marketsStrip()}
 
@@ -298,22 +301,22 @@ function render() {
     <div class="briefs">
     <section class="radar-sec"><div class="kicker"><span>Demian Partners <em>· Radar diario</em></span></div>
       ${radarSlot(radar, dismissBtn)}
-      ${fresh.filter((i) => i.type === 'weekly').map((i) => `
-        <div class="card radar-box weekly" data-id="${esc(i.id)}">
+      ${fresh.filter((i) => i.type === 'weekly' && (!i.quiet || Date.now() - Date.parse(i.date) < 7 * 864e5)).map((i) => `
+        <div class="card radar-box weekly${i.quiet ? ' idle' : ''}" data-id="${esc(i.id)}">
           <button class="open" data-open="${esc(i.id)}">
             <span class="stamp">Radar semanal · Retail España · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
-            <span class="title">${esc(i.title)}</span><span class="more">Leer informe →</span>
+            <span class="title">${esc(i.title)}</span><span class="more">${i.quiet ? 'Ver informe →' : 'Leer informe →'}</span>
           </button>${dismissBtn(i)}
         </div>`).join('') || idleSlot({ label: 'Radar semanal · Retail España', st: data.weeklyStatus, kind: 'semanal' }).replace('radar-box idle', 'radar-box idle weekly')}
       ${auctionsBlock(fresh.filter((i) => i.type === 'auction'), dismissBtn)}
     </section>
 
     <section class="ai-sec"><div class="kicker"><span>IA y emprendimiento <em>· Radar diario</em></span></div>
-      ${fresh.filter((i) => i.type === 'ai').map((i) => `
-        <div class="card radar-box ai" data-id="${esc(i.id)}">
+      ${fresh.filter((i) => i.type === 'ai' && visibleReport(i)).map((i) => `
+        <div class="card radar-box ai${i.quiet ? ' idle' : ''}" data-id="${esc(i.id)}">
           <button class="open" data-open="${esc(i.id)}">
             <span class="stamp">Radar IA y emprendimiento · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
-            <span class="title">${esc(i.title)}</span><span class="more">Leer informe →</span>
+            <span class="title">${esc(i.title)}</span><span class="more">${i.quiet ? 'Ver informe →' : 'Leer informe →'}</span>
           </button>${dismissBtn(i)}
         </div>`).join('') || idleSlot({ label: 'Radar IA y emprendimiento', st: data.aiStatus, kind: 'diario' })}
     </section>

@@ -6,3 +6,4 @@ public/data.enc.json
 .env
 .keys/
 public/sync.enc.json
+radar/*.enc.json
