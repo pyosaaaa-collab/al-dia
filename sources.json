@@ -1,5 +1,5 @@
 {
-  "maxAgeDays": 7,
+  "maxAgeDays": 14,
   "youtube": [
     {
       "name": "Benjamín Cordero",
@@ -63,14 +63,14 @@
       "name": "El Debate",
       "url": "https://www.eldebate.com/rss/espana.xml",
       "onlyUrlsMatching": "eldebate\\.com/espana/\\d{8}/",
-      "maxItems": 20,
-      "maxAgeHours": 36
+      "maxItems": 40,
+      "maxAgeHours": 72
     },
     {
       "name": "EjePrime",
       "url": "https://www.ejeprime.com/rss.xml",
-      "maxItems": 15,
-      "maxAgeHours": 36
+      "maxItems": 30,
+      "maxAgeHours": 72
     },
     {
       "name": "idealista/news",
@@ -78,15 +78,15 @@
       "linkOnly": true,
       "stripTitle": " - Idealista$",
       "excludeTitle": "(en|a la) venta$",
-      "maxItems": 15,
-      "maxAgeHours": 48
+      "maxItems": 30,
+      "maxAgeHours": 72
     }
   ],
   "telegram": [
     {
       "name": "Wall Street Wolverine",
       "channel": "wallstwolverine",
-      "maxAgeHours": 48
+      "maxAgeHours": 96
     }
   ],
   "recipes": {

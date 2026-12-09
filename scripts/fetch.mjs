@@ -298,7 +298,7 @@ async function fetchRadar() {
     const isWeekly = f.startsWith('semanal-');
     const isAI = f.startsWith('ia-');
     const date = f.replace(/^(semanal|ia)-/, '').slice(0, 10);
-    if (now - Date.parse(`${date}T12:00:00Z`) > sources.maxAgeDays * 24 * HOUR) continue;
+    if (now - Date.parse(`${date}T12:00:00Z`) > 7 * 24 * HOUR) continue;
     try {
       const box = JSON.parse(await readFile(new URL(f, dir), 'utf8'));
       const key = privateDecrypt({ key: pem, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(box.key, 'base64'));
