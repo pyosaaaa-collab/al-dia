@@ -236,7 +236,7 @@
     .spark { height: 40px; }
     .mkt-name, .mkt-chg { font-size: 11.5px; }
     .mkt-foot { font-size: 11px; }
-    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 0 36px; align-items: start; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 0 36px; align-items: start; }
     .layout > .main { min-width: 0; }
 
     /* Radar a lo ancho, como un aviso de portada */
@@ -253,10 +253,20 @@
     .news-cols .news-sec { margin-top: 0; padding: 0 20px; border-left: 1px solid var(--rule); }
     .news-cols .news-sec:first-child { padding-left: 0; border-left: 0; }
     .news-cols .news-sec:last-child { padding-right: 0; }
-    /* Con cuatro secciones, rejilla de 2 x 2 para que no queden columnas estrechas */
-    .news-cols:has(> .news-sec:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 30px; }
-    .news-cols:has(> .news-sec:nth-child(4)) .news-sec:nth-child(odd) { padding-left: 0; border-left: 0; }
-    .news-cols:has(> .news-sec:nth-child(4)) .news-sec:nth-child(even) { padding-right: 0; }
+    /* Con cuatro secciones, las cuatro en la misma fila y más compactas: todo de un vistazo */
+    .news-cols:has(> .news-sec:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .news-cols:has(> .news-sec:nth-child(4)) .news-sec { padding: 0 14px; }
+    .news-cols:has(> .news-sec:nth-child(4)) .news-sec:first-child { padding-left: 0; }
+    .news-cols:has(> .news-sec:nth-child(4)) .news-sec:last-child { padding-right: 0; }
+    .news-cols:has(> .news-sec:nth-child(4)) .row .title { font-size: 15px; line-height: 1.25; }
+    .news-cols:has(> .news-sec:nth-child(4)) .row:first-child .title,
+    .news-cols:has(> .news-sec:nth-child(4)) .row:first-child:not(:has(.thumb)) .title { font-size: 18px; }
+    .news-cols:has(> .news-sec:nth-child(4)) .row:first-child .thumb { aspect-ratio: 16/9; margin: 4px 0 8px; }
+    .news-cols:has(> .news-sec:nth-child(4)) .row .open { padding-top: 10px; padding-bottom: 10px; }
+    .news-cols:has(> .news-sec:nth-child(4)) .kicker { gap: 6px; }
+    .news-cols:has(> .news-sec:nth-child(4)) .kicker > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .news-cols:has(> .news-sec:nth-child(4)) .kicker button { white-space: nowrap; flex: none; font-size: 0; }
+    .news-cols:has(> .news-sec:nth-child(4)) .kicker button::after { content: "Leído ✓"; font-size: 11px; }
     .news-cols .row .open { grid-template-columns: 1fr; }
     .news-cols .row .num { display: none; }
     .news-cols .row .thumb { display: none; }
@@ -284,10 +294,15 @@
     /* Columna de vídeos: fija al hacer scroll, con su propio desplazamiento */
     .side { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; margin-top: 26px; padding-left: 24px; border-left: 1px solid var(--rule-strong); scrollbar-width: thin; }
     .side section { margin-top: 0; }
-    .side .vbig { padding: 12px 0 14px; }
-    .side .vbig .thumb { margin-bottom: 8px; }
-    .side .vbig .thumb::after { width: 42px; height: 42px; margin: -21px 0 0 -21px; background-size: 22px; }
-    .side .vbig .title { font-size: 16.5px; }
+    /* Vídeos en dos columnas: se ven unos ocho a la vez sin perder la miniatura */
+    .side .list:has(.vbig) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+    .side .vbig { padding: 12px 0 12px; border-bottom: 1px solid var(--rule); }
+    .side .vbig:last-child { border-bottom: 1px solid var(--rule); }
+    .side .vbig .thumb { margin-bottom: 6px; }
+    .side .vbig .thumb::after { width: 32px; height: 32px; margin: -16px 0 0 -16px; background-size: 17px; }
+    .side .vbig .dur { font-size: 11px; padding: 1px 5px; right: 5px; bottom: 5px; }
+    .side .vbig .src { font-size: 9.5px; }
+    .side .vbig .title { font-size: 14px; line-height: 1.25; padding-right: 24px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
     .foot { margin-top: 40px; }
     .dismiss { opacity: .55; }

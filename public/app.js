@@ -64,7 +64,9 @@ function watchViews() {
       } else { clearTimeout(viewTimers.get(id)); viewTimers.delete(id); }
     }
   }, { threshold: [0, 0.6, 1] });
-  document.querySelectorAll('#app .card[data-id]').forEach((el) => viewObserver.observe(el));
+  // Solo las noticias se dan por vistas al pasar por delante. Vídeos, recetas e informes
+  // siguen ahí hasta que los abres o los marcas: ver la miniatura no es haberlo visto.
+  document.querySelectorAll('#app .news-sec .card[data-id]').forEach((el) => viewObserver.observe(el));
 }
 function markSeen(ids, { toast = false } = {}) {
   const now = Date.now();
