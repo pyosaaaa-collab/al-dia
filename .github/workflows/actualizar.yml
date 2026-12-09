@@ -5,7 +5,8 @@
 name: Actualizar
 on:
   schedule:
-    - cron: "7 * * * *"
+    # Dos veces por hora y en minutos poco solicitados: GitHub retrasa mucho las horas en punto.
+    - cron: "23,53 * * * *"
   workflow_dispatch:
   push:
     branches: [main]

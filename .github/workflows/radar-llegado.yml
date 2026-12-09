@@ -1,0 +1,16 @@
+# Cuando un radar (competidores, semanal o IA) sube su informe cifrado a la rama claude/radar,
+# lanza al momento la publicación normal desde main, sin esperar a la siguiente pasada programada.
+name: Radar recibido
+on:
+  push:
+    branches: [claude/radar]
+permissions:
+  actions: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lanzar la actualización de la app
+        run: gh workflow run actualizar.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

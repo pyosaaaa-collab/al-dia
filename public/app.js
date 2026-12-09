@@ -547,11 +547,13 @@ async function openState(text, pass) {
 
 const Sync = {
   token: null, gistId: null, timer: null, busy: false, FILE: 'aldia-sync.json',
+  missing: false,
   async init(pass) {
     if (this.token) return true;
+    if (this.missing) return false; // ya sabemos que no está configurada: no insistir en cada cambio
     try {
       const r = await fetch(`sync.enc.json?t=${Date.now()}`, { cache: 'no-store' });
-      if (!r.ok) return false; // sincronización aún no configurada
+      if (!r.ok) { this.missing = true; return false; } // sincronización aún no configurada
       this.token = (await decrypt(await r.json(), pass)).token;
       return !!this.token;
     } catch { return false; }
