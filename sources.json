@@ -71,6 +71,15 @@
       "url": "https://www.ejeprime.com/rss.xml",
       "maxItems": 15,
       "maxAgeHours": 36
+    },
+    {
+      "name": "idealista/news",
+      "url": "https://news.google.com/rss/search?q=site:idealista.com/news/inmobiliario&hl=es&gl=ES&ceid=ES:es",
+      "linkOnly": true,
+      "stripTitle": " - Idealista$",
+      "excludeTitle": "(en|a la) venta$",
+      "maxItems": 15,
+      "maxAgeHours": 48
     }
   ],
   "telegram": [

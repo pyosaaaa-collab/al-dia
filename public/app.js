@@ -120,8 +120,8 @@ const savedLink = () => { const n = loadSaved().length; return n ? `<button clas
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 // Sección de portada para cada fuente.
-const SECTION_OF = { 'El Debate': 'Política', 'EjePrime': 'Inmobiliario', 'Wall Street Wolverine': 'Actualidad' };
-const SECTION_ORDER = ['Actualidad', 'Inmobiliario', 'Política'];
+const SECTION_OF = { 'El Debate': 'Política', 'EjePrime': 'Inmobiliario', 'idealista/news': 'idealista/news', 'Wall Street Wolverine': 'Actualidad' };
+const SECTION_ORDER = ['Actualidad', 'Inmobiliario', 'idealista/news', 'Política'];
 const PER_SECTION = 5; // 5 a la vista por sección; al ver una, entra la siguiente.
 const plain = (html = '') => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 function deck(i) {

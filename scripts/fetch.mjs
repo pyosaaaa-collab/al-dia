@@ -184,7 +184,8 @@ async function fetchRss(src) {
         || it.getElementsByTagName('enclosure')[0]?.getAttribute('url');
       return {
         link,
-        title: decodeEntities((it.getElementsByTagName('title')[0]?.textContent || '').trim()),
+        title: decodeEntities((it.getElementsByTagName('title')[0]?.textContent || '').trim())
+          .replace(src.stripTitle ? new RegExp(src.stripTitle) : /$^/, '').trim(),
         date: parseDate(it.getElementsByTagName('pubDate')[0]?.textContent),
         image: img ? new URL(img, src.url).href : null,
       };
@@ -192,11 +193,18 @@ async function fetchRss(src) {
     .filter((i) => i.link && now - Date.parse(i.date) < (src.maxAgeHours || 24) * HOUR)
     // Solo la sección que interesa (p. ej. política nacional, sin secciones regionales).
     .filter((i) => !src.onlyUrlsMatching || new RegExp(src.onlyUrlsMatching).test(i.link))
+    .filter((i) => !src.excludeTitle || !new RegExp(src.excludeTitle, 'i').test(i.title))
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
     .slice(0, src.maxItems || 20);
 
   const out = await pool(items, 4, async (i) => {
     const id = `rss:${i.link}`;
+    // Fuentes que no permiten la descarga automática (idealista): solo titular y enlace a la noticia.
+    if (src.linkOnly) {
+      const body = `<p>idealista no permite mostrar sus artículos dentro de otras apps, así que esta noticia se abre en su web.</p>`
+        + `<p><a class="ext-link" href="${i.link.replace(/"/g, '&quot;')}" target="_blank" rel="noopener">Leer en ${src.name} →</a></p>`;
+      return { id, type: 'article', source: src.name, title: i.title, date: i.date, image: null, url: i.link, body, external: true };
+    }
     const prev = prevById.get(id);
     let body = prev?.body, image = i.image || prev?.image || null;
     if (!body) {
