@@ -122,7 +122,7 @@ const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 // Sección de portada para cada fuente.
 const SECTION_OF = { 'El Debate': 'Política', 'EjePrime': 'Inmobiliario', 'Wall Street Wolverine': 'Actualidad' };
 const SECTION_ORDER = ['Actualidad', 'Inmobiliario', 'Política'];
-const PER_SECTION = 5; // Solo las 5 más recientes de cada sección; ver una no hace aparecer otra.
+const PER_SECTION = 5; // 5 a la vista por sección; al ver una, entra la siguiente.
 const plain = (html = '') => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 function deck(i) {
   const t = plain(i.body);
@@ -234,16 +234,15 @@ function auctionsBlock(list, dismissBtn) {
 const longDate = () => new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 function render() {
-  // Noticias: las 5 más recientes de cada sección (vistas o no), y de ellas solo las no vistas.
-  const allNews = data.items.filter((i) => i.type === 'article' || i.type === 'post')
+  // Noticias: 5 por sección. Cuando ves una, entra la siguiente sin leer (mientras queden).
+  const allNews = data.items.filter((i) => (i.type === 'article' || i.type === 'post') && (!seen.has(i.id) || passive.has(i.id)))
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
-  const groups = {};
+  const groups = {}, pending = {};
   for (const i of allNews) {
     const k = SECTION_OF[i.source] || i.source;
-    (groups[k] ||= []);
-    if (groups[k].length < PER_SECTION) groups[k].push(i);
+    (groups[k] ||= []); pending[k] ||= 0;
+    if (groups[k].length < PER_SECTION) groups[k].push(i); else pending[k]++;
   }
-  for (const k of Object.keys(groups)) groups[k] = groups[k].filter((i) => !seen.has(i.id) || passive.has(i.id));
   const shownNews = new Set(Object.values(groups).flat().map((i) => i.id));
   const fresh = data.items.filter((i) => (!seen.has(i.id) || passive.has(i.id)) && (i.type === 'article' || i.type === 'post' ? shownNews.has(i.id) : true));
   // Informes "sin novedades": se pueden leer, pero no cuentan como nuevos ni se enseñan si son de otro día.
@@ -273,7 +272,7 @@ function render() {
 
   const order = [...SECTION_ORDER, ...Object.keys(groups).filter((k) => !SECTION_ORDER.includes(k))];
 
-  const kicker = (label, list, cls) => `<div class="kicker"><span>${label} <em>· ${list.length}</em></span><button data-all="${cls}">Marcar leído</button></div>`;
+  const kicker = (label, list, cls) => `<div class="kicker"><span>${label} <em>· ${list.length + (pending[label] || 0)}</em></span><button data-all="${cls}">Marcar leído</button></div>`;
   const row = (i, n) => `
     <div class="card row" data-id="${esc(i.id)}">
       <button class="open" data-open="${esc(i.id)}">

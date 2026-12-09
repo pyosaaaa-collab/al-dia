@@ -225,10 +225,14 @@ async function fetchTelegram(src) {
     const photo = p.querySelector('.tgme_widget_message_photo_wrap, .tgme_widget_message_video_thumb, .link_preview_image');
     const bg = photo?.getAttribute('style')?.match(/url\(['"]?([^'")]+)/)?.[1] || null;
     if (!textEl && !bg) continue;
-    const plain = (textEl?.textContent || '').trim();
+    // Sin enlaces ni @menciones en el titular: quedan dentro de la noticia.
+    // Respeta los saltos de línea del mensaje (si no, las frases se pegan sin espacio).
+    const clone = textEl?.cloneNode(true);
+    clone?.querySelectorAll('br').forEach((b) => b.replaceWith('\n'));
+    const plain = (clone?.textContent || '').replace(/https?:\/\/\S+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
     // Titular: la primera frase, recortada.
-    const first = plain.split(/(?<=[.!?])\s|\n/)[0] || plain;
-    const title = first.length > 140 ? first.slice(0, 137).trimEnd() + '…' : first;
+    const first = (plain.split(/\n+/)[0] || plain).split(/(?<=[.!?])\s/)[0].trim() || plain;
+    const title = (first.length > 140 ? first.slice(0, 137).trimEnd() + '…' : first).replace(/[\s:·–-]+$/, '');
     out.push({
       id: `tg:${postId}`,
       type: 'post',
