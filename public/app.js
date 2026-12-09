@@ -28,7 +28,7 @@ function loadState() {
 // Ahora solo cuentan si los abres o los marcas: lo marcado antes vuelve a estar disponible
 // (en todos los dispositivos, vía sync).
 function restoreVideos() {
-  const VIEW_FIX = Date.parse('2026-12-09T22:00:00Z');
+  const VIEW_FIX = Date.parse('2026-12-09T21:35:00Z');
   for (const [id, t] of Object.entries(state.seen)) {
     if (/^(yt|rss|tg):/.test(id) && t < VIEW_FIX && !((state.unseen[id] || 0) >= t)) state.unseen[id] = VIEW_FIX;
   }
