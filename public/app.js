@@ -265,7 +265,7 @@ function render() {
         <p>No hay nada nuevo de tus fuentes.</p>
         <p>Puedes cerrar la app.</p>
         <p style="margin-top:18px;font-size:12px">${updated}</p>
-        ${savedLink()}
+        ${savedLink()} <button class="saved-link" data-archive="all">Informes de los radares</button>
       </div></div>`;
     return;
   }
@@ -298,7 +298,7 @@ function render() {
 
     <div class="layout"><div class="main">
     <div class="briefs">
-    <section class="radar-sec"><div class="kicker"><span>Demian Partners <em>· Radar diario</em></span></div>
+    <section class="radar-sec"><div class="kicker"><span>Demian Partners <em>· Radar diario</em></span><button data-archive="radar">Informes</button></div>
       ${radarSlot(radar, dismissBtn)}
       ${fresh.filter((i) => i.type === 'weekly' && (!i.quiet || Date.now() - Date.parse(i.date) < 7 * 864e5)).map((i) => `
         <div class="card radar-box weekly${i.quiet ? ' idle' : ''}" data-id="${esc(i.id)}">
@@ -310,7 +310,7 @@ function render() {
       ${auctionsBlock(fresh.filter((i) => i.type === 'auction'), dismissBtn)}
     </section>
 
-    <section class="ai-sec"><div class="kicker"><span>IA y emprendimiento <em>· Radar diario</em></span></div>
+    <section class="ai-sec"><div class="kicker"><span>IA y emprendimiento <em>· Radar diario</em></span><button data-archive="ai">Informes</button></div>
       ${fresh.filter((i) => i.type === 'ai' && visibleReport(i)).map((i) => `
         <div class="card radar-box ai${i.quiet ? ' idle' : ''}" data-id="${esc(i.id)}">
           <button class="open" data-open="${esc(i.id)}">
@@ -346,7 +346,7 @@ function render() {
 
     <footer class="foot">
       <div>${updated} · Cuando se acaba, se acaba.</div>
-      ${savedLink()}
+      ${savedLink()} <button class="saved-link" data-archive="all">Informes de los radares</button>
     </footer>
     ${data.errors?.length ? `<p class="err">No se pudo actualizar: ${esc(data.errors.join(', '))}</p>` : ''}`;
   watchViews();
@@ -368,6 +368,8 @@ $('#app').addEventListener('click', (e) => {
   }
   const au = e.target.closest('[data-auction]');
   if (au) { markSeen([au.dataset.auction]); setTimeout(render, 400); return; }
+  const ar = e.target.closest('[data-archive]');
+  if (ar) return openArchive(ar.dataset.archive);
   if (e.target.closest('[data-saved]')) return openSaved();
   const o = e.target.closest('[data-open]');
   if (o) open(data.items.find((i) => i.id === o.dataset.open));
@@ -605,6 +607,64 @@ const Sync = {
   },
   schedule() { clearTimeout(this.timer); this.timer = setTimeout(() => this.run({ render: false }), 1500); },
 };
+
+// ---------- Archivo de informes de los radares ----------
+const KIND_LABEL = { radar: 'Radar de competidores', weekly: 'Radar semanal · Retail', ai: 'Radar IA y emprendimiento' };
+let archiveCache = null, archiveFilter = 'all';
+async function loadArchive() {
+  if (archiveCache) return archiveCache;
+  const r = await fetch(`archive.enc.json?t=${Date.now()}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error('sin archivo');
+  archiveCache = (await decrypt(await r.json(), getPass())).reports || [];
+  return archiveCache;
+}
+async function openArchive(filter = archiveFilter) {
+  archiveFilter = filter;
+  current = null;
+  $('#readerSrc').textContent = 'Informes';
+  $('#reader').innerHTML = '<div class="paper"><div class="inner"><h1>Informes de los radares</h1><p class="when">Cargando…</p></div></div>';
+  $('#readerSheet').classList.add('on');
+  if (!history.state?.sheet) history.pushState({ sheet: 1 }, '');
+  let list;
+  try { list = await loadArchive(); } catch { $('#reader .when').textContent = 'Aún no hay informes guardados.'; return; }
+  const shown = list.filter((r) => filter === 'all' || r.kind === filter);
+  const pill = (k, label) => `<button class="arch-pill${filter === k ? ' on' : ''}" data-arch-filter="${k}">${label}</button>`;
+  const longD = (d) => new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  $('#reader').innerHTML = `
+    <div class="paper"><div class="inner">
+      <h1>Informes de los radares</h1>
+      <div class="when">${list.length} informe${list.length === 1 ? '' : 's'} guardado${list.length === 1 ? '' : 's'}</div>
+      <div class="arch-pills">${pill('all', 'Todos')}${pill('radar', 'Competidores')}${pill('weekly', 'Semanal retail')}${pill('ai', 'IA y emprendimiento')}</div>
+      ${shown.length ? shown.map((r) => `
+        <button class="arch-row" data-arch-id="${esc(r.id)}">
+          <span class="src">${esc(KIND_LABEL[r.kind] || r.kind)} · ${esc(longD(r.date))}${r.quiet ? ' · sin novedades' : ''}${r.auctions ? ` · ${r.auctions} subasta${r.auctions === 1 ? '' : 's'}` : ''}</span>
+          <span class="title">${esc(r.title)}</span>
+        </button>`).join('') : '<p class="when">No hay informes de este tipo todavía.</p>'}
+    </div></div>`;
+  $('#reader').querySelectorAll('[data-arch-filter]').forEach((b) => { b.onclick = () => openArchive(b.dataset.archFilter); });
+  $('#reader').querySelectorAll('[data-arch-id]').forEach((b) => {
+    b.onclick = () => {
+      const r = list.find((x) => x.id === b.dataset.archId);
+      openArchived(r);
+    };
+  });
+  $('#readerScroll').scrollTop = 0;
+}
+function openArchived(r) {
+  current = null; // un informe del archivo no cambia lo visto de la portada
+  $('#readerSrc').textContent = KIND_LABEL[r.kind] || 'Informe';
+  $('#reader').innerHTML = `
+    <div class="paper"><div class="inner">
+      <button class="arch-back" id="archBack">← Todos los informes</button>
+      <h1>${esc(r.title)}</h1>
+      <div class="when">${esc(KIND_LABEL[r.kind] || '')} · ${esc(new Date(r.date + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }))}</div>
+      <div class="body">${r.body || ''}</div>
+      <button class="primary finish" id="archBack2">← Volver a informes</button>
+    </div></div>`;
+  $('#archBack').onclick = () => openArchive();
+  $('#archBack2').onclick = () => openArchive();
+  $('#readerScroll').scrollTop = 0;
+}
 
 let loading = false;
 async function load() {

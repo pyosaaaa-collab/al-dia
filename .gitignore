@@ -7,3 +7,4 @@ public/data.enc.json
 .keys/
 public/sync.enc.json
 radar/*.enc.json
+public/archive.enc.json

@@ -250,6 +250,7 @@ async function fetchTelegram(src) {
 // ---------- Radar diario de competidores (informes cifrados que sube la tarea en la nube) ----------
 let radarStatus = null; // { date, hayNovedades } del último informe recibido
 let aiStatus = null, weeklyStatus = null; // lo mismo para el radar de IA y el semanal
+let archive = []; // todos los informes de los radares, para la sección «Informes»
 let auctionsDone = false; // las subastas salen solo del informe más reciente
 async function fetchRadar() {
   const pem = process.env.RADAR_PRIVATE_KEY;
@@ -260,6 +261,28 @@ async function fetchRadar() {
   let files = [];
   try { files = (await readdir(dir)).filter((f) => /^((semanal|ia)-)?\d{4}-\d{2}-\d{2}\.enc\.json$/.test(f)); } catch { return []; }
   const out = [];
+  const openReport = async (f) => {
+    const box = JSON.parse(await readFile(new URL(f, dir), 'utf8'));
+    const key = privateDecrypt({ key: pem, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(box.key, 'base64'));
+    const raw = Buffer.from(box.data, 'base64');
+    const d = createDecipheriv('aes-256-gcm', key, Buffer.from(box.iv, 'base64'));
+    d.setAuthTag(raw.subarray(raw.length - 16));
+    return JSON.parse(Buffer.concat([d.update(raw.subarray(0, raw.length - 16)), d.final()]).toString('utf8'));
+  };
+  const withSources = (r) => {
+    const fu = (r.fuentes || []).filter((x) => /^https?:\/\//.test(x.url))
+      .map((x) => `<li><a href="${x.url.replace(/"/g, '%22')}">${String(x.titulo || x.url).replace(/</g, '&lt;')}</a></li>`).join('');
+    return sanitize((r.html || '') + (fu ? `<h3>Fuentes</h3><ul>${fu}</ul>` : ''), 'https://www.google.com/');
+  };
+  // Archivo completo (hasta 400 informes), se publica aparte y solo se descarga al abrir «Informes».
+  for (const f of [...files].sort((a, b) => b.replace(/^\D+-/, '').localeCompare(a.replace(/^\D+-/, ''))).slice(0, 400)) {
+    try {
+      const r = await openReport(f);
+      const kind = f.startsWith('semanal-') ? 'weekly' : f.startsWith('ia-') ? 'ai' : 'radar';
+      archive.push({ id: `arch:${f}`, kind, date: f.replace(/^(semanal|ia)-/, '').slice(0, 10), title: r.titular || '(sin titular)',
+        quiet: !r.hayNovedades, auctions: Array.isArray(r.subastas) ? r.subastas.length : 0, body: withSources(r) });
+    } catch (e) { console.warn('  informe ilegible', f, e.message); }
+  }
   const daily = files.filter((f) => /^\d/.test(f)).sort().reverse().slice(0, 7);
   const weekly = files.filter((f) => f.startsWith('semanal-')).sort().reverse().slice(0, 2);
   const ai = files.filter((f) => f.startsWith('ia-')).sort().reverse().slice(0, 3);
@@ -457,6 +480,10 @@ for (const [kind, src, fn] of jobs) {
 }
 results.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
 const markets = await fetchMarkets();
+// Archivo de informes de los radares (cifrado con la contraseña, aparte para no cargarlo siempre).
+const OUT_ARCH = new URL('public/archive.enc.json', ROOT);
+await writeFile(OUT_ARCH, JSON.stringify(await encrypt(JSON.stringify({ generatedAt: new Date().toISOString(), reports: archive }))));
+console.log(`Archivo de informes: ${archive.length}`);
 console.log(`Mercados ${markets.map((m) => m.name).join(', ')}`);
 const payload = JSON.stringify({ generatedAt: new Date().toISOString(), errors, items: results, markets, radarStatus: radarStatus || previous.radarStatus || null,
   aiStatus: aiStatus || previous.aiStatus || null, weeklyStatus: weeklyStatus || previous.weeklyStatus || null });
