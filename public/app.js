@@ -344,6 +344,16 @@ function render() {
           </button>${dismissBtn(i)}
         </div>`).join('') || idleSlot({ label: 'Radar IA y emprendimiento', st: data.aiStatus, kind: 'diario', type: 'ai' })}
     </section>
+
+    <section class="lux-sec"><div class="kicker"><span>Subastas del Estado <em>· Coches y alta gama</em></span><button data-archive="lux">Informes</button></div>
+      ${fresh.filter((i) => i.type === 'lux' && visibleReport(i)).map((i) => `
+        <div class="card radar-box lux${i.quiet ? ' idle' : ''}" data-id="${esc(i.id)}">
+          <button class="open" data-open="${esc(i.id)}">
+            <span class="stamp">Subastas de alta gama · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
+            <span class="title">${esc(i.title)}</span><span class="more">${i.quiet ? 'Ver informe →' : 'Leer informe →'}</span>
+          </button>${dismissBtn(i)}
+        </div>`).join('') || idleSlot({ label: 'Subastas de alta gama', st: data.luxStatus, kind: 'diario', type: 'lux' })}
+    </section>
     </div>
 
     <div class="news-cols">
@@ -634,7 +644,7 @@ const Sync = {
 };
 
 // ---------- Archivo de informes de los radares ----------
-const KIND_LABEL = { radar: 'Radar de competidores', weekly: 'Radar semanal · Retail', ai: 'Radar IA y emprendimiento' };
+const KIND_LABEL = { radar: 'Radar de competidores', weekly: 'Radar semanal · Retail', ai: 'Radar IA y emprendimiento', lux: 'Subastas de alta gama' };
 let archiveCache = null, archiveFilter = 'all';
 async function loadArchive() {
   if (archiveCache) return archiveCache;
@@ -659,7 +669,7 @@ async function openArchive(filter = archiveFilter) {
     <div class="paper"><div class="inner">
       <h1>Informes de los radares</h1>
       <div class="when">${list.length} informe${list.length === 1 ? '' : 's'} guardado${list.length === 1 ? '' : 's'}</div>
-      <div class="arch-pills">${pill('all', 'Todos')}${pill('radar', 'Competidores')}${pill('weekly', 'Semanal retail')}${pill('ai', 'IA y emprendimiento')}</div>
+      <div class="arch-pills">${pill('all', 'Todos')}${pill('radar', 'Competidores')}${pill('weekly', 'Semanal retail')}${pill('ai', 'IA y emprendimiento')}${pill('lux', 'Subastas alta gama')}</div>
       ${shown.length ? shown.map((r) => `
         <button class="arch-row" data-arch-id="${esc(r.id)}">
           <span class="src">${esc(KIND_LABEL[r.kind] || r.kind)} · ${esc(longD(r.date))}${r.quiet ? ' · sin novedades' : ''}${r.auctions ? ` · ${r.auctions} subasta${r.auctions === 1 ? '' : 's'}` : ''}</span>

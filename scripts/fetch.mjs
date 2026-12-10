@@ -257,7 +257,7 @@ async function fetchTelegram(src) {
 
 // ---------- Radar diario de competidores (informes cifrados que sube la tarea en la nube) ----------
 let radarStatus = null; // { date, hayNovedades } del último informe recibido
-let aiStatus = null, weeklyStatus = null; // lo mismo para el radar de IA y el semanal
+let aiStatus = null, weeklyStatus = null, luxStatus = null; // lo mismo para el radar de IA y el semanal
 let archive = []; // todos los informes de los radares, para la sección «Informes»
 let auctionsDone = false; // las subastas salen solo del informe más reciente
 async function fetchRadar() {
@@ -267,7 +267,7 @@ async function fetchRadar() {
   const { privateDecrypt, createDecipheriv, constants } = await import('node:crypto');
   const dir = new URL('radar/', ROOT);
   let files = [];
-  try { files = (await readdir(dir)).filter((f) => /^((semanal|ia)-)?\d{4}-\d{2}-\d{2}\.enc\.json$/.test(f)); } catch { return []; }
+  try { files = (await readdir(dir)).filter((f) => /^((semanal|ia|lujo)-)?\d{4}-\d{2}-\d{2}\.enc\.json$/.test(f)); } catch { return []; }
   const out = [];
   const openReport = async (f) => {
     const box = JSON.parse(await readFile(new URL(f, dir), 'utf8'));
@@ -286,18 +286,20 @@ async function fetchRadar() {
   for (const f of [...files].sort((a, b) => b.replace(/^\D+-/, '').localeCompare(a.replace(/^\D+-/, ''))).slice(0, 400)) {
     try {
       const r = await openReport(f);
-      const kind = f.startsWith('semanal-') ? 'weekly' : f.startsWith('ia-') ? 'ai' : 'radar';
-      archive.push({ id: `arch:${f}`, kind, date: f.replace(/^(semanal|ia)-/, '').slice(0, 10), title: r.titular || '(sin titular)',
+      const kind = f.startsWith('semanal-') ? 'weekly' : f.startsWith('ia-') ? 'ai' : f.startsWith('lujo-') ? 'lux' : 'radar';
+      archive.push({ id: `arch:${f}`, kind, date: f.replace(/^(semanal|ia|lujo)-/, '').slice(0, 10), title: r.titular || '(sin titular)',
         quiet: !r.hayNovedades, auctions: Array.isArray(r.subastas) ? r.subastas.length : 0, body: withSources(r) });
     } catch (e) { console.warn('  informe ilegible', f, e.message); }
   }
   const daily = files.filter((f) => /^\d/.test(f)).sort().reverse().slice(0, 7);
   const weekly = files.filter((f) => f.startsWith('semanal-')).sort().reverse().slice(0, 2);
   const ai = files.filter((f) => f.startsWith('ia-')).sort().reverse().slice(0, 3);
-  for (const f of [...daily, ...weekly, ...ai]) {
+  const lux = files.filter((f) => f.startsWith('lujo-')).sort().reverse().slice(0, 3);
+  for (const f of [...daily, ...weekly, ...ai, ...lux]) {
     const isWeekly = f.startsWith('semanal-');
     const isAI = f.startsWith('ia-');
-    const date = f.replace(/^(semanal|ia)-/, '').slice(0, 10);
+    const isLux = f.startsWith('lujo-');
+    const date = f.replace(/^(semanal|ia|lujo)-/, '').slice(0, 10);
     if (now - Date.parse(`${date}T12:00:00Z`) > 7 * 24 * HOUR) continue;
     try {
       const box = JSON.parse(await readFile(new URL(f, dir), 'utf8'));
@@ -306,13 +308,15 @@ async function fetchRadar() {
       const d = createDecipheriv('aes-256-gcm', key, Buffer.from(box.iv, 'base64'));
       d.setAuthTag(raw.subarray(raw.length - 16));
       const r = JSON.parse(Buffer.concat([d.update(raw.subarray(0, raw.length - 16)), d.final()]).toString('utf8'));
-      if (isWeekly || isAI) {
+      if (isWeekly || isAI || isLux) {
         const st = { date, hayNovedades: !!r.hayNovedades };
         if (isAI && (!aiStatus || date > aiStatus.date)) aiStatus = st;
         if (isWeekly && (!weeklyStatus || date > weeklyStatus.date)) weeklyStatus = st;
+        if (isLux && (!luxStatus || date > luxStatus.date)) luxStatus = st;
+        const t = isAI ? 'ai' : isLux ? 'lux' : 'weekly';
         const fu = (r.fuentes || []).filter((x) => /^https?:\/\//.test(x.url))
           .map((x) => `<li><a href="${x.url.replace(/"/g, '%22')}">${String(x.titulo || x.url).replace(/</g, '&lt;')}</a></li>`).join('');
-        out.push({ quiet: !r.hayNovedades, id: `${isAI ? 'ai' : 'weekly'}:${date}`, type: isAI ? 'ai' : 'weekly', source: isAI ? 'Radar IA y emprendimiento' : 'Radar semanal · Retail España', title: r.titular, date: `${date}T07:00:00Z`, image: null,
+        out.push({ quiet: !r.hayNovedades, id: `${t}:${date}`, type: t, source: isAI ? 'Radar IA y emprendimiento' : isLux ? 'Subastas de alta gama' : 'Radar semanal · Retail España', title: r.titular, date: `${date}T07:00:00Z`, image: null,
           body: sanitize(r.html + (fu ? `<h3>Fuentes</h3><ul>${fu}</ul>` : ''), 'https://www.google.com/') });
         continue;
       }
@@ -494,7 +498,8 @@ await writeFile(OUT_ARCH, JSON.stringify(await encrypt(JSON.stringify({ generate
 console.log(`Archivo de informes: ${archive.length}`);
 console.log(`Mercados ${markets.map((m) => m.name).join(', ')}`);
 const payload = JSON.stringify({ generatedAt: new Date().toISOString(), errors, items: results, markets, radarStatus: radarStatus || previous.radarStatus || null,
-  aiStatus: aiStatus || previous.aiStatus || null, weeklyStatus: weeklyStatus || previous.weeklyStatus || null });
+  aiStatus: aiStatus || previous.aiStatus || null, weeklyStatus: weeklyStatus || previous.weeklyStatus || null,
+  luxStatus: luxStatus || previous.luxStatus || null });
 await mkdir(new URL('cache/', ROOT), { recursive: true });
 await writeFile(OUT, payload);
 await writeFile(OUT_ENC, JSON.stringify(await encrypt(payload)));
