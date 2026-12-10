@@ -184,7 +184,8 @@ async function fetchRss(src) {
         || it.getElementsByTagName('enclosure')[0]?.getAttribute('url');
       return {
         link,
-        title: decodeEntities((it.getElementsByTagName('title')[0]?.textContent || '').trim()),
+        title: decodeEntities((it.getElementsByTagName('title')[0]?.textContent || '').trim())
+          .replace(src.stripTitle ? new RegExp(src.stripTitle) : /$^/, '').trim(),
         date: parseDate(it.getElementsByTagName('pubDate')[0]?.textContent),
         image: img ? new URL(img, src.url).href : null,
       };
@@ -192,11 +193,18 @@ async function fetchRss(src) {
     .filter((i) => i.link && now - Date.parse(i.date) < (src.maxAgeHours || 24) * HOUR)
     // Solo la sección que interesa (p. ej. política nacional, sin secciones regionales).
     .filter((i) => !src.onlyUrlsMatching || new RegExp(src.onlyUrlsMatching).test(i.link))
+    .filter((i) => !src.excludeTitle || !new RegExp(src.excludeTitle, 'i').test(i.title))
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
     .slice(0, src.maxItems || 20);
 
   const out = await pool(items, 4, async (i) => {
     const id = `rss:${i.link}`;
+    // Fuentes que no permiten la descarga automática (idealista): solo titular y enlace a la noticia.
+    if (src.linkOnly) {
+      const body = `<p>idealista no permite mostrar sus artículos dentro de otras apps, así que esta noticia se abre en su web.</p>`
+        + `<p><a class="ext-link" href="${i.link.replace(/"/g, '&quot;')}" target="_blank" rel="noopener">Leer en ${src.name} →</a></p>`;
+      return { id, type: 'article', source: src.name, title: i.title, date: i.date, image: null, url: i.link, body, external: true };
+    }
     const prev = prevById.get(id);
     let body = prev?.body, image = i.image || prev?.image || null;
     if (!body) {
@@ -225,10 +233,14 @@ async function fetchTelegram(src) {
     const photo = p.querySelector('.tgme_widget_message_photo_wrap, .tgme_widget_message_video_thumb, .link_preview_image');
     const bg = photo?.getAttribute('style')?.match(/url\(['"]?([^'")]+)/)?.[1] || null;
     if (!textEl && !bg) continue;
-    const plain = (textEl?.textContent || '').trim();
+    // Sin enlaces ni @menciones en el titular: quedan dentro de la noticia.
+    // Respeta los saltos de línea del mensaje (si no, las frases se pegan sin espacio).
+    const clone = textEl?.cloneNode(true);
+    clone?.querySelectorAll('br').forEach((b) => b.replaceWith('\n'));
+    const plain = (clone?.textContent || '').replace(/https?:\/\/\S+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
     // Titular: la primera frase, recortada.
-    const first = plain.split(/(?<=[.!?])\s|\n/)[0] || plain;
-    const title = first.length > 140 ? first.slice(0, 137).trimEnd() + '…' : first;
+    const first = (plain.split(/\n+/)[0] || plain).split(/(?<=[.!?])\s/)[0].trim() || plain;
+    const title = (first.length > 140 ? first.slice(0, 137).trimEnd() + '…' : first).replace(/[\s:·–-]+$/, '');
     out.push({
       id: `tg:${postId}`,
       type: 'post',
@@ -246,6 +258,7 @@ async function fetchTelegram(src) {
 // ---------- Radar diario de competidores (informes cifrados que sube la tarea en la nube) ----------
 let radarStatus = null; // { date, hayNovedades } del último informe recibido
 let aiStatus = null, weeklyStatus = null; // lo mismo para el radar de IA y el semanal
+let archive = []; // todos los informes de los radares, para la sección «Informes»
 let auctionsDone = false; // las subastas salen solo del informe más reciente
 async function fetchRadar() {
   const pem = process.env.RADAR_PRIVATE_KEY;
@@ -256,6 +269,28 @@ async function fetchRadar() {
   let files = [];
   try { files = (await readdir(dir)).filter((f) => /^((semanal|ia)-)?\d{4}-\d{2}-\d{2}\.enc\.json$/.test(f)); } catch { return []; }
   const out = [];
+  const openReport = async (f) => {
+    const box = JSON.parse(await readFile(new URL(f, dir), 'utf8'));
+    const key = privateDecrypt({ key: pem, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(box.key, 'base64'));
+    const raw = Buffer.from(box.data, 'base64');
+    const d = createDecipheriv('aes-256-gcm', key, Buffer.from(box.iv, 'base64'));
+    d.setAuthTag(raw.subarray(raw.length - 16));
+    return JSON.parse(Buffer.concat([d.update(raw.subarray(0, raw.length - 16)), d.final()]).toString('utf8'));
+  };
+  const withSources = (r) => {
+    const fu = (r.fuentes || []).filter((x) => /^https?:\/\//.test(x.url))
+      .map((x) => `<li><a href="${x.url.replace(/"/g, '%22')}">${String(x.titulo || x.url).replace(/</g, '&lt;')}</a></li>`).join('');
+    return sanitize((r.html || '') + (fu ? `<h3>Fuentes</h3><ul>${fu}</ul>` : ''), 'https://www.google.com/');
+  };
+  // Archivo completo (hasta 400 informes), se publica aparte y solo se descarga al abrir «Informes».
+  for (const f of [...files].sort((a, b) => b.replace(/^\D+-/, '').localeCompare(a.replace(/^\D+-/, ''))).slice(0, 400)) {
+    try {
+      const r = await openReport(f);
+      const kind = f.startsWith('semanal-') ? 'weekly' : f.startsWith('ia-') ? 'ai' : 'radar';
+      archive.push({ id: `arch:${f}`, kind, date: f.replace(/^(semanal|ia)-/, '').slice(0, 10), title: r.titular || '(sin titular)',
+        quiet: !r.hayNovedades, auctions: Array.isArray(r.subastas) ? r.subastas.length : 0, body: withSources(r) });
+    } catch (e) { console.warn('  informe ilegible', f, e.message); }
+  }
   const daily = files.filter((f) => /^\d/.test(f)).sort().reverse().slice(0, 7);
   const weekly = files.filter((f) => f.startsWith('semanal-')).sort().reverse().slice(0, 2);
   const ai = files.filter((f) => f.startsWith('ia-')).sort().reverse().slice(0, 3);
@@ -263,7 +298,7 @@ async function fetchRadar() {
     const isWeekly = f.startsWith('semanal-');
     const isAI = f.startsWith('ia-');
     const date = f.replace(/^(semanal|ia)-/, '').slice(0, 10);
-    if (now - Date.parse(`${date}T12:00:00Z`) > sources.maxAgeDays * 24 * HOUR) continue;
+    if (now - Date.parse(`${date}T12:00:00Z`) > 7 * 24 * HOUR) continue;
     try {
       const box = JSON.parse(await readFile(new URL(f, dir), 'utf8'));
       const key = privateDecrypt({ key: pem, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(box.key, 'base64'));
@@ -275,10 +310,9 @@ async function fetchRadar() {
         const st = { date, hayNovedades: !!r.hayNovedades };
         if (isAI && (!aiStatus || date > aiStatus.date)) aiStatus = st;
         if (isWeekly && (!weeklyStatus || date > weeklyStatus.date)) weeklyStatus = st;
-        if (!r.hayNovedades) continue;
         const fu = (r.fuentes || []).filter((x) => /^https?:\/\//.test(x.url))
           .map((x) => `<li><a href="${x.url.replace(/"/g, '%22')}">${String(x.titulo || x.url).replace(/</g, '&lt;')}</a></li>`).join('');
-        out.push({ id: `${isAI ? 'ai' : 'weekly'}:${date}`, type: isAI ? 'ai' : 'weekly', source: isAI ? 'Radar IA y emprendimiento' : 'Radar semanal · Retail España', title: r.titular, date: `${date}T07:00:00Z`, image: null,
+        out.push({ quiet: !r.hayNovedades, id: `${isAI ? 'ai' : 'weekly'}:${date}`, type: isAI ? 'ai' : 'weekly', source: isAI ? 'Radar IA y emprendimiento' : 'Radar semanal · Retail España', title: r.titular, date: `${date}T07:00:00Z`, image: null,
           body: sanitize(r.html + (fu ? `<h3>Fuentes</h3><ul>${fu}</ul>` : ''), 'https://www.google.com/') });
         continue;
       }
@@ -296,12 +330,12 @@ async function fetchRadar() {
           });
         }
       }
-      if (!r.hayNovedades) continue; // Solo se enseña si hay algo que enseñar.
       const fuentes = (r.fuentes || []).filter((x) => /^https?:\/\//.test(x.url))
         .map((x) => `<li><a href="${x.url.replace(/"/g, '%22')}">${String(x.titulo || x.url).replace(/</g, '&lt;')}</a></li>`).join('');
       out.push({
         id: `radar:${date}`,
         type: 'radar',
+        quiet: !r.hayNovedades,
         source: 'Radar de competidores',
         title: r.titular,
         date: `${date}T07:00:00Z`,
@@ -454,6 +488,10 @@ for (const [kind, src, fn] of jobs) {
 }
 results.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
 const markets = await fetchMarkets();
+// Archivo de informes de los radares (cifrado con la contraseña, aparte para no cargarlo siempre).
+const OUT_ARCH = new URL('public/archive.enc.json', ROOT);
+await writeFile(OUT_ARCH, JSON.stringify(await encrypt(JSON.stringify({ generatedAt: new Date().toISOString(), reports: archive }))));
+console.log(`Archivo de informes: ${archive.length}`);
 console.log(`Mercados ${markets.map((m) => m.name).join(', ')}`);
 const payload = JSON.stringify({ generatedAt: new Date().toISOString(), errors, items: results, markets, radarStatus: radarStatus || previous.radarStatus || null,
   aiStatus: aiStatus || previous.aiStatus || null, weeklyStatus: weeklyStatus || previous.weeklyStatus || null });
