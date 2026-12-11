@@ -356,6 +356,42 @@ async function fetchRadar() {
 // ---------- Receta del día (vegetariana, una al día, sin repetir) ----------
 const SHOWN = new URL('cache/recetas-mostradas.json', ROOT);
 const MEAT = /\b(pollo|gallina|pavo|pato|cerdo|cochinillo|ternera|vaca|buey|cordero|cabrito|conejo|carne|carnes|jam[oó]n|chorizo|salchich\w*|morcilla|bacon|beicon|panceta|tocino|lomo|solomillo|costilla\w*|hamburguesa|alb[oó]ndigas|foie|pescado|pescados|at[uú]n|bonito|salm[oó]n|bacalao|merluza|lubina|dorada|rape|sardina\w*|anchoa\w*|boquer[oó]n\w*|caballa|trucha|gamba\w*|langostino\w*|mejill[oó]n\w*|almeja\w*|calamar\w*|sepia|pulpo|centollo|cangrejo|marisco\w*|surimi|caldo de pollo|caldo de carne|caldo de pescado|gelatina)\b/i;
+// Ficha de receta (schema.org/Recipe) dentro de los bloques JSON-LD de la página.
+function findRecipe(document) {
+  for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+    let d; try { d = JSON.parse(s.textContent); } catch { continue; }
+    const stack = [d];
+    while (stack.length) {
+      const x = stack.pop();
+      if (!x || typeof x !== 'object') continue;
+      if (Array.isArray(x)) { stack.push(...x); continue; }
+      const t = [x['@type']].flat();
+      if (t.includes('Recipe')) return x;
+      if (x['@graph']) stack.push(x['@graph']);
+    }
+  }
+  return null;
+}
+const clean = (s) => (typeof s === 'string' ? decodeEntities(s.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim() : '');
+function flattenSteps(ins) {
+  const out = [];
+  const walk = (x) => {
+    if (!x) return;
+    if (typeof x === 'string') { x.split(/\n+/).map(clean).filter(Boolean).forEach((s) => out.push(s)); return; }
+    if (Array.isArray(x)) return x.forEach(walk);
+    if (x.itemListElement) return walk(x.itemListElement);
+    if (x.text) out.push(clean(x.text)); else if (x.name) out.push(clean(x.name));
+  };
+  walk(ins);
+  return out.filter(Boolean);
+}
+function isoDur(s) {
+  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/.exec(s || '');
+  if (!m) return '';
+  const min = (+(m[1] || 0)) * 1440 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));
+  if (!min) return '';
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
+}
 async function fetchRecipe() {
   const cfg = sources.recipes;
   if (!cfg) return [];
@@ -364,7 +400,7 @@ async function fetchRecipe() {
   try { shown = JSON.parse(await readFile(SHOWN, 'utf8')); } catch {}
   const perDay = cfg.perDay || 1;
   // Las de hoy ya elegidas se mantienen todo el día (formato antiguo: una sola en today.item).
-  let todays = shown.today?.date === today ? (shown.today.items || (shown.today.item ? [shown.today.item] : [])) : [];
+  let todays = shown.today?.date === today ? (shown.today.items || []).filter((r) => r.v === 2) : [];
   if (todays.length >= perDay) return todays.slice(0, perDay);
 
   const pool = [];
@@ -402,16 +438,30 @@ async function fetchRecipe() {
     try {
       const html = await text(r.link);
       const { document } = parseHTML(html);
-      const image = r.image || document.querySelector('meta[property="og:image"]')?.getAttribute('content') || null;
-      const article = new Readability(document, { charThreshold: 300 }).parse();
-      if (!article?.content) continue;
-      // Solo recetas de verdad (con ingredientes), no artículos sueltos.
-      if (!/ingredientes/i.test(article.textContent || '')) { shown.history = [...shown.history, r.link]; seen.add(r.link); continue; }
+      // Solo recetas de verdad: la página tiene que traer la ficha de receta (nombre, ingredientes y pasos).
+      const rec = findRecipe(document);
+      const skip = () => { shown.history = [...shown.history, r.link]; seen.add(r.link); };
+      if (!rec) { skip(); continue; }
+      const name = clean(rec.name) || r.title;
+      const ingredients = (rec.recipeIngredient || []).map(clean).filter(Boolean);
+      const steps = flattenSteps(rec.recipeInstructions);
+      if (ingredients.length < 2 || steps.length < 2) { skip(); continue; }
       // Webs de recetas generales: fuera todo lo que lleve carne o pescado.
-      if (r.veg && MEAT.test(`${r.title} ${article.textContent || ''}`)) { shown.history = [...shown.history, r.link]; seen.add(r.link); continue; }
+      if (r.veg && MEAT.test(`${name} ${ingredients.join(' ')}`)) { skip(); continue; }
+      const img = [rec.image].flat()[0];
+      const image = (typeof img === 'string' ? img : img?.url) || r.image
+        || document.querySelector('meta[property="og:image"]')?.getAttribute('content') || null;
+      const meta = [isoDur(rec.totalTime || rec.cookTime) && `Tiempo: ${isoDur(rec.totalTime || rec.cookTime)}`,
+        clean([rec.recipeYield].flat()[0]) && `Raciones: ${clean([rec.recipeYield].flat()[0])}`].filter(Boolean).join(' · ');
+      const h = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const body = (meta ? `<p><em>${h(meta)}</em></p>` : '')
+        + (clean(rec.description) ? `<p>${h(clean(rec.description))}</p>` : '')
+        + `<h2>Ingredientes</h2><ul>${ingredients.map((x) => `<li>${h(x)}</li>`).join('')}</ul>`
+        + `<h2>Preparación</h2><ol>${steps.map((x) => `<li>${h(x)}</li>`).join('')}</ol>`
+        + `<p><a href="${h(r.link)}">Ver la receta original en ${h(r.source)} →</a></p>`;
       const item = {
-        id: `recipe:${r.link}`, type: 'recipe', source: r.source, title: r.title,
-        date: new Date().toISOString(), image, url: r.link, body: sanitize(article.content, r.link),
+        v: 2, id: `recipe:${r.link}`, type: 'recipe', source: r.source, title: name,
+        date: new Date().toISOString(), image: image ? new URL(image, r.link).href : null, url: r.link, body,
       };
       todays = [...todays, item];
       seen.add(r.link);

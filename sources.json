@@ -93,9 +93,10 @@
     "perDay": 2,
     "feeds": [
       {
-        "name": "Directo al Paladar",
-        "url": "https://www.directoalpaladar.com/categoria/recetas-vegetarianas/rss2.xml",
-        "onlyUrlsMatching": "directoalpaladar\\.com/recetas-vegetarianas/"
+        "name": "Pequerecetas",
+        "url": "https://www.pequerecetas.com/feed/",
+        "onlyUrlsMatching": "pequerecetas\\.com/receta/",
+        "vegetarianCheck": true
       },
       {
         "name": "Recetas de Rechupete",
