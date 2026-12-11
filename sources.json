@@ -101,12 +101,13 @@
         "name": "Recetas de Rechupete",
         "url": "https://www.recetasderechupete.com/feed/",
         "vegetarianCheck": true,
-        "excludeTitle": "men[uú] semanal|^(¿|c[oó]mo |qu[eé] |por qu[eé]|trucos|claves|los mejores|las mejores|d[oó]nde )"
+        "excludeTitle": "men[uú] semanal|^(¿|c[oó]mo |qu[eé] |por qu[eé]|trucos|claves|los mejores|las mejores|d[oó]nde )",
+        "pages": 5
       },
       {
         "name": "Bonviveur",
-        "url": "https://www.bonviveur.es/rss",
-        "onlyUrlsMatching": "bonviveur\\.es/recetas/",
+        "url": "https://bonviveur.com/es/rss",
+        "onlyUrlsMatching": "bonviveur\\.(es|com)/(es/)?recetas/",
         "vegetarianCheck": true,
         "excludeTitle": "^(¿|c[oó]mo |qu[eé] |por qu[eé]|trucos|claves|los mejores|las mejores|d[oó]nde )"
       }

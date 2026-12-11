@@ -14,6 +14,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write
 concurrency:
   group: actualizar
   cancel-in-progress: false
@@ -63,3 +64,14 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # Pase lo que pase, programa la siguiente actualización (el horario de GitHub no es fiable).
+  siguiente:
+    needs: publicar
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Poner el temporizador
+        run: gh workflow run temporizador.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

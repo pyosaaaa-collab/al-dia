@@ -388,7 +388,9 @@ async function fetchRecipe() {
       } catch (e) { console.warn('  recetas: feed falló', f.name, page, e.message); }
     }
   }
-  const seen = new Set(shown.history);
+  // Si ya se han mostrado casi todas las de los feeds, se vuelven a ofrecer las más antiguas.
+  let seen = new Set(shown.history);
+  if (pool.filter((r) => !seen.has(r.link)).length < perDay * 3) seen = new Set(shown.history.slice(-40));
   // Primero las de un blog distinto al de las ya elegidas hoy, para que sean variadas.
   const usedSources = () => new Set(todays.map((t) => t.source));
   const candidates = pool.filter((r) => !seen.has(r.link));

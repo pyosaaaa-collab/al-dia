@@ -1,0 +1,22 @@
+# GitHub casi nunca respeta el horario programado (en este repositorio, unas 2 veces al día).
+# Este temporizador encadena las actualizaciones: al terminar una, espera 25 minutos y lanza la siguiente.
+# Solo puede haber un temporizador a la vez: si llega otro, el anterior se cancela.
+name: Temporizador
+on:
+  workflow_dispatch:
+permissions:
+  actions: write
+concurrency:
+  group: temporizador
+  cancel-in-progress: true
+jobs:
+  esperar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Esperar 25 minutos
+        run: sleep 1500
+      - name: Lanzar la siguiente actualización
+        run: gh workflow run actualizar.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
