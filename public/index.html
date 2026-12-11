@@ -227,6 +227,43 @@
   .arch-row .title { font-family: var(--serif); font-weight: 500; font-size: 18px; line-height: 1.25; margin-top: 4px; color: var(--ink); }
   .arch-back { font-size: 13px; font-weight: 600; color: var(--link); margin-bottom: 14px; display: block; }
   .saved-link + .saved-link { margin-left: 14px; }
+
+  /* ===== Radares: panel de tarjetas, una por radar ===== */
+  .radars { margin-top: 18px; }
+  .radar-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
+  .rcard { position: relative; background: var(--card); border-top: 3px solid var(--rc, var(--ink)); }
+  .rcard .open, .rcard.is-empty { display: flex; flex-direction: column; gap: 0; width: 100%; height: 100%; padding: 13px 16px 14px; text-align: left; }
+  .rc-radar { --rc: var(--accent); } .rc-ai { --rc: var(--ink); } .rc-lux { --rc: var(--detail); } .rc-weekly { --rc: var(--stamp); }
+  .rc-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .rc-name { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--ink); }
+  .rc-badge { font-weight: 600; color: var(--text); }
+  .rc-badge.new { display: inline-block; margin-right: 7px; padding: 1px 6px; font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; background: var(--rc); color: var(--accent-ink); border-radius: 2px; vertical-align: 1px; }
+  .rc-sub { display: block; margin-top: 3px; font-family: var(--sans); font-size: 11.5px; color: var(--muted); }
+  .rcard .title { display: block; margin: 9px 0 10px; font-family: var(--serif); font-size: 19px; line-height: 1.25; color: var(--ink); }
+  .rcard.is-old .title, .rcard.is-empty .title { color: var(--text); }
+  .rcard.is-empty .title { font-style: italic; color: var(--muted); }
+  .rc-more { margin-top: auto; font-family: var(--sans); font-size: 12.5px; font-weight: 600; color: var(--link); }
+  .rc-foot { display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--rule); font-family: var(--sans); font-size: 11.5px; color: var(--muted); }
+  .rcard.is-empty .rc-foot { margin-top: auto; }
+  .radars .auctions { margin-top: 10px; }
+  /* Móvil: tarjetas compactas, para verlas casi todas de un vistazo */
+  @media (max-width: 599px) {
+    .radar-grid { gap: 8px; }
+    .rcard .open, .rcard.is-empty { padding: 10px 14px 11px; }
+    .rc-top { justify-content: flex-start; }
+    .rc-sub { margin-top: 2px; }
+    .rcard .title { font-size: 17.5px; margin: 5px 0 6px; }
+    .rcard.is-empty .title { display: none; }
+    .rc-foot { margin-top: 6px; padding-top: 0; border-top: 0; }
+    .rcard.is-empty .rc-foot { margin-top: 4px; }
+  }
+  @media (min-width: 600px) { .radar-grid { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1024px) {
+    .radars { margin-top: 22px; }
+    .radar-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .rcard .title { font-size: 18px; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+    .rcard:hover .title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  }
   /* ===== Ordenador: periódico digital a varias columnas, vídeos siempre a la vista ===== */
   @media (min-width: 1024px) {
     .wrap { max-width: 1380px; padding: 0 32px 48px; }

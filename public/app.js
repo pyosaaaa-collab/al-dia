@@ -182,54 +182,58 @@ function marketsStrip() {
   }).join('')}</div>`;
 }
 
-// Hueco fijo para un radar sin informe pendiente: dice en qué punto está.
-// Sin informe nuevo: en vez de un hueco "esperando", se ve el último informe de ese radar
-// (aunque ya esté leído), con una nota de cuándo llega el siguiente.
-function lastReportCard(type, label, msg) {
-  const last = data.items.filter((i) => i.type === type).sort((a, b) => b.date.localeCompare(a.date))[0];
-  if (!last) return `<div class="radar-box idle"><span class="stamp">${label}</span><span class="title">${msg}</span></div>`;
-  return `<div class="card radar-box idle has-last" data-id="${esc(last.id)}"><button class="open" data-open="${esc(last.id)}">
-      <span class="stamp">${label} · Último informe, ${new Date(last.date).toLocaleDateString('es-ES')}</span>
-      <span class="title">${esc(last.title)}</span>
-      <span class="more">Ver informe →</span>
-      <span class="next">${msg}</span>
-    </button></div>`;
-}
-function idleSlot({ label, st, kind, type }) {
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
-  let msg;
-  if (kind === 'semanal') {
-    const sinceDays = st ? Math.round((Date.parse(today) - Date.parse(st.date)) / 864e5) : null;
-    if (st && sinceDays < 7) msg = st.hayNovedades ? 'Ya has leído el informe de esta semana. El próximo llega el miércoles sobre las 7:00.' : 'Esta semana no hubo novedades relevantes. El próximo llega el miércoles sobre las 7:00.';
-    else msg = 'Llega cada miércoles sobre las 7:00.';
-  } else {
+// ---------- Radares: un panel con una tarjeta por radar ----------
+// Cada tarjeta enseña SIEMPRE el último informe de su radar (nuevo, sin novedades o ya leído)
+// y, si el de hoy aún no ha llegado, cuándo llega. Nunca un hueco vacío "esperando".
+const RADARS = [
+  { type: 'radar',  name: 'Competidores',        sub: 'Diario · Demian Partners', every: 'daily',  eta: 'sobre las 8:00' },
+  { type: 'ai',     name: 'IA y emprendimiento', sub: 'Diario',                   every: 'daily',  eta: 'sobre las 7:00' },
+  { type: 'lux',    name: 'Subastas alta gama',  sub: 'Diario · coches, relojes, barcos', every: 'daily', eta: 'sobre las 8:00' },
+  { type: 'weekly', name: 'Retail España',       sub: 'Semanal · miércoles',      every: 'weekly', eta: 'el miércoles sobre las 7:00' },
+];
+const madridToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+const shortDay = (iso) => new Date(iso.slice(0, 10) + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+function radarCard(r) {
+  const today = madridToday();
+  const last = data.items.filter((i) => i.type === r.type).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const lastDay = last?.date.slice(0, 10);
+  const current = last && (r.every === 'weekly' ? (Date.parse(today) - Date.parse(lastDay)) / 864e5 < 7 : lastDay === today);
+  // Línea de pie: cuándo llega el siguiente si el que se ve no es el de hoy / esta semana.
+  let foot = '';
+  if (!current) {
     const hour = Number(new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', hour12: false }));
-    if (st?.date === today) msg = st.hayNovedades ? 'Ya has leído el informe de hoy.' : 'Hoy no hay novedades relevantes.';
-    else if (!st) msg = 'El primer informe llegará mañana sobre las 7:00.';
-    else if (hour < 8) msg = 'El informe de hoy llega sobre las 7:00.';
-    else msg = `Aún no ha llegado el informe de hoy. El último fue del ${new Date(st.date).toLocaleDateString('es-ES')}.`;
+    foot = r.every === 'weekly' ? `El próximo llega ${r.eta}.`
+      : hour < 9 ? `El de hoy llega ${r.eta}.` : 'El de hoy aún no ha llegado.';
   }
-  return lastReportCard(type, label, msg);
+  if (!last) return `
+    <div class="rcard rc-${r.type} is-empty">
+      <span class="rc-top"><span class="rc-name">${r.name}</span></span>
+      <span class="rc-sub">${r.sub}</span>
+      <span class="title">Todavía no hay informes.</span>
+      <span class="rc-foot">${r.every === 'weekly' ? `Llega ${r.eta}.` : `El primero llega mañana ${r.eta}.`}</span>
+    </div>`;
+  const isNew = current && !last.quiet && !seen.has(last.id);
+  const badge = isNew ? '<span class="rc-badge new">Nuevo</span>'
+    : last.quiet ? '<span class="rc-badge">Sin novedades</span> · '
+    : seen.has(last.id) ? '<span class="rc-badge">Leído</span> · ' : '';
+  return `
+    <div class="card rcard rc-${r.type}${isNew ? ' is-new' : ''}${current ? '' : ' is-old'}" data-id="${esc(last.id)}">
+      <button class="open" data-open="${esc(last.id)}">
+        <span class="rc-top"><span class="rc-name">${r.name}</span></span>
+        <span class="rc-sub">${badge}${current ? (r.every === 'weekly' ? 'Esta semana' : 'Hoy') : 'Último'} · ${shortDay(last.date)}</span>
+        <span class="title">${esc(last.title)}</span>
+        <span class="rc-more">${isNew ? 'Leer informe' : 'Ver informe'} →</span>
+        ${foot ? `<span class="rc-foot">${foot}</span>` : ''}
+      </button>
+    </div>`;
 }
-
-// ---------- Hueco fijo del radar: siempre visible, con su estado ----------
-function radarSlot(radar, dismissBtn) {
-  if (radar.length) return radar.map((i) => `
-    <div class="card radar-box${i.quiet ? ' idle' : ''}" data-id="${esc(i.id)}">
-      <button class="open" data-open="${esc(i.id)}">
-        <span class="stamp">Radar de competidores · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
-        <span class="title">${esc(i.title)}</span><span class="more">${i.quiet ? 'Ver informe →' : 'Leer informe →'}</span>
-      </button>${dismissBtn(i)}
-    </div>`).join('');
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
-  const st = data.radarStatus;
-  const hour = Number(new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', hour12: false }));
-  let msg;
-  if (st?.date === today && !st.hayNovedades) msg = 'Hoy el radar no ha encontrado nada relevante sobre competidores.';
-  else if (st?.date === today) msg = 'Ya has leído el informe de hoy.';
-  else if (hour < 9) msg = 'El informe de hoy llega sobre las 8:00–9:00.';
-  else msg = st ? `Aún no ha llegado el informe de hoy. El último fue del ${new Date(st.date).toLocaleDateString('es-ES')}.` : 'El primer informe llegará mañana sobre las 8:00–9:00.';
-  return lastReportCard('radar', 'Radar de competidores', msg);
+function radarsBand(fresh, dismissBtn) {
+  return `
+    <section class="radars">
+      <div class="kicker"><span>Radares <em>· Demian Partners</em></span><button data-archive="all">Todos los informes</button></div>
+      <div class="radar-grid">${RADARS.map(radarCard).join('')}</div>
+      ${auctionsBlock(fresh.filter((i) => i.type === 'auction'), dismissBtn)}
+    </section>`;
 }
 
 // ---------- Subastas de inmuebles en Salamanca capital ----------
@@ -270,10 +274,9 @@ function render() {
   }
   const shownNews = new Set(Object.values(groups).flat().map((i) => i.id));
   const fresh = data.items.filter((i) => (!seen.has(i.id) || passive.has(i.id)) && (i.type === 'article' || i.type === 'post' ? shownNews.has(i.id) : true));
-  // Informes "sin novedades": se pueden leer, pero no cuentan como nuevos ni se enseñan si son de otro día.
-  const todayISO = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
-  const visibleReport = (i) => !i.quiet || i.date.slice(0, 10) === todayISO;
-  const radar = fresh.filter((i) => i.type === 'radar' && visibleReport(i));
+  // Contador de "nuevos": los informes solo cuentan si son del día (o de la semana, el semanal) y traen novedades.
+  const REPORT = { radar: 1, ai: 1, lux: 1, weekly: 7 };
+  const isFreshNew = (i) => !i.quiet && (!REPORT[i.type] || (Date.parse(madridToday()) - Date.parse(i.date.slice(0, 10))) / 864e5 < REPORT[i.type]);
   const videos = fresh.filter((i) => i.type === 'video');
   const recipes = fresh.filter((i) => i.type === 'recipe');
   const app = $('#app');
@@ -317,44 +320,12 @@ function render() {
   app.innerHTML = `
     <header class="masthead">
       <h1>Al día</h1>
-      <div class="dateline"><span>${longDate()}</span><b>${fresh.filter((i) => !i.quiet).length} nuevo${fresh.filter((i) => !i.quiet).length === 1 ? '' : 's'}</b></div>
+      <div class="dateline"><span>${longDate()}</span><b>${fresh.filter(isFreshNew).length} nuevo${fresh.filter(isFreshNew).length === 1 ? '' : 's'}</b></div>
     </header>
     ${marketsStrip()}
 
     <div class="layout"><div class="main">
-    <div class="briefs">
-    <section class="radar-sec"><div class="kicker"><span>Demian Partners <em>· Radar diario</em></span><button data-archive="radar">Informes</button></div>
-      ${radarSlot(radar, dismissBtn)}
-      ${fresh.filter((i) => i.type === 'weekly' && (!i.quiet || Date.now() - Date.parse(i.date) < 7 * 864e5)).map((i) => `
-        <div class="card radar-box weekly${i.quiet ? ' idle' : ''}" data-id="${esc(i.id)}">
-          <button class="open" data-open="${esc(i.id)}">
-            <span class="stamp">Radar semanal · Retail España · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
-            <span class="title">${esc(i.title)}</span><span class="more">${i.quiet ? 'Ver informe →' : 'Leer informe →'}</span>
-          </button>${dismissBtn(i)}
-        </div>`).join('') || idleSlot({ label: 'Radar semanal · Retail España', st: data.weeklyStatus, kind: 'semanal', type: 'weekly' }).replace('radar-box idle', 'radar-box idle weekly')}
-      ${auctionsBlock(fresh.filter((i) => i.type === 'auction'), dismissBtn)}
-    </section>
-
-    <section class="ai-sec"><div class="kicker"><span>IA y emprendimiento <em>· Radar diario</em></span><button data-archive="ai">Informes</button></div>
-      ${fresh.filter((i) => i.type === 'ai' && visibleReport(i)).map((i) => `
-        <div class="card radar-box ai${i.quiet ? ' idle' : ''}" data-id="${esc(i.id)}">
-          <button class="open" data-open="${esc(i.id)}">
-            <span class="stamp">Radar IA y emprendimiento · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
-            <span class="title">${esc(i.title)}</span><span class="more">${i.quiet ? 'Ver informe →' : 'Leer informe →'}</span>
-          </button>${dismissBtn(i)}
-        </div>`).join('') || idleSlot({ label: 'Radar IA y emprendimiento', st: data.aiStatus, kind: 'diario', type: 'ai' })}
-    </section>
-
-    <section class="lux-sec"><div class="kicker"><span>Subastas del Estado <em>· Coches y alta gama</em></span><button data-archive="lux">Informes</button></div>
-      ${fresh.filter((i) => i.type === 'lux' && visibleReport(i)).map((i) => `
-        <div class="card radar-box lux${i.quiet ? ' idle' : ''}" data-id="${esc(i.id)}">
-          <button class="open" data-open="${esc(i.id)}">
-            <span class="stamp">Subastas de alta gama · ${new Date(i.date).toLocaleDateString('es-ES')}</span>
-            <span class="title">${esc(i.title)}</span><span class="more">${i.quiet ? 'Ver informe →' : 'Leer informe →'}</span>
-          </button>${dismissBtn(i)}
-        </div>`).join('') || idleSlot({ label: 'Subastas de alta gama', st: data.luxStatus, kind: 'diario', type: 'lux' })}
-    </section>
-    </div>
+    ${radarsBand(fresh, dismissBtn)}
 
     <div class="news-cols">
     ${order.filter((k) => groups[k]?.length).map((k, gi) => `
