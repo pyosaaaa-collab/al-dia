@@ -257,7 +257,7 @@ async function fetchTelegram(src) {
 
 // ---------- Radar diario de competidores (informes cifrados que sube la tarea en la nube) ----------
 let radarStatus = null; // { date, hayNovedades } del último informe recibido
-let aiStatus = null, weeklyStatus = null; // lo mismo para el radar de IA y el semanal
+let aiStatus = null, weeklyStatus = null, luxStatus = null; // lo mismo para el radar de IA y el semanal
 let archive = []; // todos los informes de los radares, para la sección «Informes»
 let auctionsDone = false; // las subastas salen solo del informe más reciente
 async function fetchRadar() {
@@ -267,7 +267,7 @@ async function fetchRadar() {
   const { privateDecrypt, createDecipheriv, constants } = await import('node:crypto');
   const dir = new URL('radar/', ROOT);
   let files = [];
-  try { files = (await readdir(dir)).filter((f) => /^((semanal|ia)-)?\d{4}-\d{2}-\d{2}\.enc\.json$/.test(f)); } catch { return []; }
+  try { files = (await readdir(dir)).filter((f) => /^((semanal|ia|lujo)-)?\d{4}-\d{2}-\d{2}\.enc\.json$/.test(f)); } catch { return []; }
   const out = [];
   const openReport = async (f) => {
     const box = JSON.parse(await readFile(new URL(f, dir), 'utf8'));
@@ -286,18 +286,20 @@ async function fetchRadar() {
   for (const f of [...files].sort((a, b) => b.replace(/^\D+-/, '').localeCompare(a.replace(/^\D+-/, ''))).slice(0, 400)) {
     try {
       const r = await openReport(f);
-      const kind = f.startsWith('semanal-') ? 'weekly' : f.startsWith('ia-') ? 'ai' : 'radar';
-      archive.push({ id: `arch:${f}`, kind, date: f.replace(/^(semanal|ia)-/, '').slice(0, 10), title: r.titular || '(sin titular)',
+      const kind = f.startsWith('semanal-') ? 'weekly' : f.startsWith('ia-') ? 'ai' : f.startsWith('lujo-') ? 'lux' : 'radar';
+      archive.push({ id: `arch:${f}`, kind, date: f.replace(/^(semanal|ia|lujo)-/, '').slice(0, 10), title: r.titular || '(sin titular)',
         quiet: !r.hayNovedades, auctions: Array.isArray(r.subastas) ? r.subastas.length : 0, body: withSources(r) });
     } catch (e) { console.warn('  informe ilegible', f, e.message); }
   }
   const daily = files.filter((f) => /^\d/.test(f)).sort().reverse().slice(0, 7);
   const weekly = files.filter((f) => f.startsWith('semanal-')).sort().reverse().slice(0, 2);
   const ai = files.filter((f) => f.startsWith('ia-')).sort().reverse().slice(0, 3);
-  for (const f of [...daily, ...weekly, ...ai]) {
+  const lux = files.filter((f) => f.startsWith('lujo-')).sort().reverse().slice(0, 3);
+  for (const f of [...daily, ...weekly, ...ai, ...lux]) {
     const isWeekly = f.startsWith('semanal-');
     const isAI = f.startsWith('ia-');
-    const date = f.replace(/^(semanal|ia)-/, '').slice(0, 10);
+    const isLux = f.startsWith('lujo-');
+    const date = f.replace(/^(semanal|ia|lujo)-/, '').slice(0, 10);
     if (now - Date.parse(`${date}T12:00:00Z`) > 7 * 24 * HOUR) continue;
     try {
       const box = JSON.parse(await readFile(new URL(f, dir), 'utf8'));
@@ -306,13 +308,15 @@ async function fetchRadar() {
       const d = createDecipheriv('aes-256-gcm', key, Buffer.from(box.iv, 'base64'));
       d.setAuthTag(raw.subarray(raw.length - 16));
       const r = JSON.parse(Buffer.concat([d.update(raw.subarray(0, raw.length - 16)), d.final()]).toString('utf8'));
-      if (isWeekly || isAI) {
+      if (isWeekly || isAI || isLux) {
         const st = { date, hayNovedades: !!r.hayNovedades };
         if (isAI && (!aiStatus || date > aiStatus.date)) aiStatus = st;
         if (isWeekly && (!weeklyStatus || date > weeklyStatus.date)) weeklyStatus = st;
+        if (isLux && (!luxStatus || date > luxStatus.date)) luxStatus = st;
+        const t = isAI ? 'ai' : isLux ? 'lux' : 'weekly';
         const fu = (r.fuentes || []).filter((x) => /^https?:\/\//.test(x.url))
           .map((x) => `<li><a href="${x.url.replace(/"/g, '%22')}">${String(x.titulo || x.url).replace(/</g, '&lt;')}</a></li>`).join('');
-        out.push({ quiet: !r.hayNovedades, id: `${isAI ? 'ai' : 'weekly'}:${date}`, type: isAI ? 'ai' : 'weekly', source: isAI ? 'Radar IA y emprendimiento' : 'Radar semanal · Retail España', title: r.titular, date: `${date}T07:00:00Z`, image: null,
+        out.push({ quiet: !r.hayNovedades, id: `${t}:${date}`, type: t, source: isAI ? 'Radar IA y emprendimiento' : isLux ? 'Subastas de alta gama' : 'Radar semanal · Retail España', title: r.titular, date: `${date}T07:00:00Z`, image: null,
           body: sanitize(r.html + (fu ? `<h3>Fuentes</h3><ul>${fu}</ul>` : ''), 'https://www.google.com/') });
         continue;
       }
@@ -352,6 +356,42 @@ async function fetchRadar() {
 // ---------- Receta del día (vegetariana, una al día, sin repetir) ----------
 const SHOWN = new URL('cache/recetas-mostradas.json', ROOT);
 const MEAT = /\b(pollo|gallina|pavo|pato|cerdo|cochinillo|ternera|vaca|buey|cordero|cabrito|conejo|carne|carnes|jam[oó]n|chorizo|salchich\w*|morcilla|bacon|beicon|panceta|tocino|lomo|solomillo|costilla\w*|hamburguesa|alb[oó]ndigas|foie|pescado|pescados|at[uú]n|bonito|salm[oó]n|bacalao|merluza|lubina|dorada|rape|sardina\w*|anchoa\w*|boquer[oó]n\w*|caballa|trucha|gamba\w*|langostino\w*|mejill[oó]n\w*|almeja\w*|calamar\w*|sepia|pulpo|centollo|cangrejo|marisco\w*|surimi|caldo de pollo|caldo de carne|caldo de pescado|gelatina)\b/i;
+// Ficha de receta (schema.org/Recipe) dentro de los bloques JSON-LD de la página.
+function findRecipe(document) {
+  for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+    let d; try { d = JSON.parse(s.textContent); } catch { continue; }
+    const stack = [d];
+    while (stack.length) {
+      const x = stack.pop();
+      if (!x || typeof x !== 'object') continue;
+      if (Array.isArray(x)) { stack.push(...x); continue; }
+      const t = [x['@type']].flat();
+      if (t.includes('Recipe')) return x;
+      if (x['@graph']) stack.push(x['@graph']);
+    }
+  }
+  return null;
+}
+const clean = (s) => (typeof s === 'string' ? decodeEntities(s.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim() : '');
+function flattenSteps(ins) {
+  const out = [];
+  const walk = (x) => {
+    if (!x) return;
+    if (typeof x === 'string') { x.split(/\n+/).map(clean).filter(Boolean).forEach((s) => out.push(s)); return; }
+    if (Array.isArray(x)) return x.forEach(walk);
+    if (x.itemListElement) return walk(x.itemListElement);
+    if (x.text) out.push(clean(x.text)); else if (x.name) out.push(clean(x.name));
+  };
+  walk(ins);
+  return out.filter(Boolean);
+}
+function isoDur(s) {
+  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/.exec(s || '');
+  if (!m) return '';
+  const min = (+(m[1] || 0)) * 1440 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));
+  if (!min) return '';
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
+}
 async function fetchRecipe() {
   const cfg = sources.recipes;
   if (!cfg) return [];
@@ -360,7 +400,7 @@ async function fetchRecipe() {
   try { shown = JSON.parse(await readFile(SHOWN, 'utf8')); } catch {}
   const perDay = cfg.perDay || 1;
   // Las de hoy ya elegidas se mantienen todo el día (formato antiguo: una sola en today.item).
-  let todays = shown.today?.date === today ? (shown.today.items || (shown.today.item ? [shown.today.item] : [])) : [];
+  let todays = shown.today?.date === today ? (shown.today.items || []).filter((r) => r.v === 2) : [];
   if (todays.length >= perDay) return todays.slice(0, perDay);
 
   const pool = [];
@@ -384,7 +424,9 @@ async function fetchRecipe() {
       } catch (e) { console.warn('  recetas: feed falló', f.name, page, e.message); }
     }
   }
-  const seen = new Set(shown.history);
+  // Si ya se han mostrado casi todas las de los feeds, se vuelven a ofrecer las más antiguas.
+  let seen = new Set(shown.history);
+  if (pool.filter((r) => !seen.has(r.link)).length < perDay * 3) seen = new Set(shown.history.slice(-40));
   // Primero las de un blog distinto al de las ya elegidas hoy, para que sean variadas.
   const usedSources = () => new Set(todays.map((t) => t.source));
   const candidates = pool.filter((r) => !seen.has(r.link));
@@ -396,16 +438,30 @@ async function fetchRecipe() {
     try {
       const html = await text(r.link);
       const { document } = parseHTML(html);
-      const image = r.image || document.querySelector('meta[property="og:image"]')?.getAttribute('content') || null;
-      const article = new Readability(document, { charThreshold: 300 }).parse();
-      if (!article?.content) continue;
-      // Solo recetas de verdad (con ingredientes), no artículos sueltos.
-      if (!/ingredientes/i.test(article.textContent || '')) { shown.history = [...shown.history, r.link]; seen.add(r.link); continue; }
+      // Solo recetas de verdad: la página tiene que traer la ficha de receta (nombre, ingredientes y pasos).
+      const rec = findRecipe(document);
+      const skip = () => { shown.history = [...shown.history, r.link]; seen.add(r.link); };
+      if (!rec) { skip(); continue; }
+      const name = clean(rec.name) || r.title;
+      const ingredients = (rec.recipeIngredient || []).map(clean).filter(Boolean);
+      const steps = flattenSteps(rec.recipeInstructions);
+      if (ingredients.length < 2 || steps.length < 2) { skip(); continue; }
       // Webs de recetas generales: fuera todo lo que lleve carne o pescado.
-      if (r.veg && MEAT.test(`${r.title} ${article.textContent || ''}`)) { shown.history = [...shown.history, r.link]; seen.add(r.link); continue; }
+      if (r.veg && MEAT.test(`${name} ${ingredients.join(' ')}`)) { skip(); continue; }
+      const img = [rec.image].flat()[0];
+      const image = (typeof img === 'string' ? img : img?.url) || r.image
+        || document.querySelector('meta[property="og:image"]')?.getAttribute('content') || null;
+      const meta = [isoDur(rec.totalTime || rec.cookTime) && `Tiempo: ${isoDur(rec.totalTime || rec.cookTime)}`,
+        clean([rec.recipeYield].flat()[0]) && `Raciones: ${clean([rec.recipeYield].flat()[0])}`].filter(Boolean).join(' · ');
+      const h = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const body = (meta ? `<p><em>${h(meta)}</em></p>` : '')
+        + (clean(rec.description) ? `<p>${h(clean(rec.description))}</p>` : '')
+        + `<h2>Ingredientes</h2><ul>${ingredients.map((x) => `<li>${h(x)}</li>`).join('')}</ul>`
+        + `<h2>Preparación</h2><ol>${steps.map((x) => `<li>${h(x)}</li>`).join('')}</ol>`
+        + `<p><a href="${h(r.link)}">Ver la receta original en ${h(r.source)} →</a></p>`;
       const item = {
-        id: `recipe:${r.link}`, type: 'recipe', source: r.source, title: r.title,
-        date: new Date().toISOString(), image, url: r.link, body: sanitize(article.content, r.link),
+        v: 2, id: `recipe:${r.link}`, type: 'recipe', source: r.source, title: name,
+        date: new Date().toISOString(), image: image ? new URL(image, r.link).href : null, url: r.link, body,
       };
       todays = [...todays, item];
       seen.add(r.link);
@@ -494,7 +550,8 @@ await writeFile(OUT_ARCH, JSON.stringify(await encrypt(JSON.stringify({ generate
 console.log(`Archivo de informes: ${archive.length}`);
 console.log(`Mercados ${markets.map((m) => m.name).join(', ')}`);
 const payload = JSON.stringify({ generatedAt: new Date().toISOString(), errors, items: results, markets, radarStatus: radarStatus || previous.radarStatus || null,
-  aiStatus: aiStatus || previous.aiStatus || null, weeklyStatus: weeklyStatus || previous.weeklyStatus || null });
+  aiStatus: aiStatus || previous.aiStatus || null, weeklyStatus: weeklyStatus || previous.weeklyStatus || null,
+  luxStatus: luxStatus || previous.luxStatus || null });
 await mkdir(new URL('cache/', ROOT), { recursive: true });
 await writeFile(OUT, payload);
 await writeFile(OUT_ENC, JSON.stringify(await encrypt(payload)));
